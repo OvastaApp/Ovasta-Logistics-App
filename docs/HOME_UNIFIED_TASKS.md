@@ -9,7 +9,7 @@ This document describes the implementation of the unified task list and timed de
 1. **Unified Assigned List**: `appTasks` (HomeTask) and `assignedDeliveryTasks` (DeliveryTask) are displayed in a single list with different card styles per type.
 2. **Queue-Based Single-Task Bottom Sheet**: When new delivery tasks arrive (from Firestore), a bottom sheet shows ONE task at a time with a 30-second countdown. Additional tasks queue behind it. User can accept or minimize.
 3. **Summary Card**: Shows "You have X orders available to take" — tapping navigates to `AvailableTasksScreen`. Count reflects live Firebase `waitingDeliveryTasks.size`.
-4. **Tracking Requirement**: All orders, statistics, and task lists are hidden unless user enables tracking toggle. Shows `StatisticsTrackingHint` when disabled.
+4. **Tracking Requirement**: All orders and task lists are hidden unless user enables tracking toggle. (The partner statistics section was removed from Home.)
 5. **Persistent Seen Tracking**: Tasks explicitly handled (accepted, expired, or minimized) are persisted to SharedPreferences and never re-alert, even after app restart.
 
 ## Architecture

@@ -17,4 +17,11 @@ data class WalletTransaction(
 ) {
     /** Whether the transaction added money to the wallet. */
     val isCredit: Boolean get() = (amount ?: 0.0) >= 0.0
+
+    companion object {
+        // Internal couriers' types; the others belong to the outsource debit wallet
+        const val TYPE_EARNING = "earning"
+        const val TYPE_EARNING_REVERSAL = "earning_reversal"
+        const val TYPE_WITHDRAWAL = "withdrawal"
+    }
 }

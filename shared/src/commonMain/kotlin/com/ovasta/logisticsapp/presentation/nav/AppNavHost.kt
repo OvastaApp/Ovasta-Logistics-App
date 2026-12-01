@@ -41,6 +41,15 @@ import com.ovasta.logisticsapp.presentation.home.presentation.availableTasks.Ava
 import com.ovasta.logisticsapp.presentation.home.presentation.availableTasks.AvailableTasksViewModel
 import com.ovasta.logisticsapp.presentation.home.presentation.components.NewDeliveryTaskBottomSheet
 import com.ovasta.logisticsapp.presentation.home.presentation.components.LocationBlockedDialogHost
+import com.ovasta.logisticsapp.presentation.breaks.presentation.BreakRequestsScreen
+import com.ovasta.logisticsapp.presentation.breaks.presentation.BreakRequestsViewModel
+import com.ovasta.logisticsapp.presentation.leave.presentation.LeaveRequestsScreen
+import com.ovasta.logisticsapp.presentation.leave.presentation.LeaveRequestsViewModel
+import com.ovasta.logisticsapp.presentation.myWork.data.CourierStatusRepository
+import com.ovasta.logisticsapp.presentation.myWork.presentation.MyWorkScreen
+import com.ovasta.logisticsapp.presentation.myWork.presentation.MyWorkViewModel
+import com.ovasta.logisticsapp.presentation.myWork.presentation.violations.ViolationsScreen
+import com.ovasta.logisticsapp.presentation.myWork.presentation.violations.ViolationsViewModel
 import com.ovasta.logisticsapp.presentation.orderDetails.presentation.DropOfOrderDetailsScreen
 import com.ovasta.logisticsapp.presentation.orderDetails.presentation.TaskDetailsViewModel
 import com.ovasta.logisticsapp.presentation.profile.presentation.ProfileScreen
@@ -71,8 +80,12 @@ fun AppNavHost(modifier: Modifier = Modifier) {
     // On logout (Home leaves the back stack) clear the session, so the next account gets a fresh
     // HomeViewModel instead of the previous one's name, Firebase listeners and tracking state
     var wasLoggedIn by remember { mutableStateOf(false) }
+    val courierStatusRepository: CourierStatusRepository = koinInject()
     LaunchedEffect(isLoggedIn) {
-        if (wasLoggedIn && !isLoggedIn) sessionStoreOwner.clearSession()
+        if (wasLoggedIn && !isLoggedIn) {
+            sessionStoreOwner.clearSession()
+            courierStatusRepository.clear()
+        }
         wasLoggedIn = isLoggedIn
     }
 
@@ -88,20 +101,27 @@ fun AppNavHost(modifier: Modifier = Modifier) {
 
     val currentRoute = backStack.lastOrNull()
 
-    // A tapped notification's order opens on top of Home once logged in. On the login screen
+    // A tapped notification's screen opens on top of Home once logged in. On the login screen
     // it's dropped, so it can't open for whichever account logs in next.
-    val pendingOrderId by PendingOrderLink.orderId.collectAsState()
-    LaunchedEffect(pendingOrderId, isLoggedIn, currentRoute) {
-        val orderId = pendingOrderId ?: return@LaunchedEffect
+    val pendingRoute by PendingDeepLink.route.collectAsState()
+    LaunchedEffect(pendingRoute, isLoggedIn, currentRoute) {
+        val route = pendingRoute ?: return@LaunchedEffect
         when {
-            currentRoute == Login -> PendingOrderLink.consume()
+            currentRoute == Login -> PendingDeepLink.consume()
             isLoggedIn -> {
                 navigator.popUpTo(Home)
-                navigator.push(TaskDetails(orderId))
-                PendingOrderLink.consume()
+                PendingDeepLink.backStackFor(route).forEach { navigator.push(it) }
+                PendingDeepLink.consume()
             }
         }
     }
+
+    // Whether this courier gets My Work: the saved flag first, then `home`'s
+    val courierStatus by courierStatusRepository.status.collectAsState()
+    LaunchedEffect(isLoggedIn) {
+        if (isLoggedIn) courierStatusRepository.loadSavedOutsourceFlag()
+    }
+    val bottomTabs = BottomNavTab.visibleTabs(isInternalCourier = courierStatus.isInternal)
 
     // A 401 means the session token is no longer valid: end the session as logout does, without
     // the logout request (it would be refused too)
@@ -128,6 +148,7 @@ fun AppNavHost(modifier: Modifier = Modifier) {
             if (BottomNavTab.isTopLevel(currentRoute)) {
                 AppBottomNavigation(
                     currentRoute = currentRoute,
+                    tabs = bottomTabs,
                     onTabSelected = { tab ->
                         // Home stays at the bottom of the back stack (it keeps the session
                         // alive), so other tabs are pushed on top of it and back returns to Home
@@ -158,6 +179,30 @@ fun AppNavHost(modifier: Modifier = Modifier) {
                             is Home -> NavEntry(key) {
                                 // Use the hoisted HomeViewModel instead of creating a new one
                                 HomeScreen(homeViewModel!!)
+                            }
+
+                            is MyWork -> NavEntry(key) {
+                                val viewModel: MyWorkViewModel =
+                                    koinViewModel(viewModelStoreOwner = sessionStoreOwner)
+                                MyWorkScreen(viewModel)
+                            }
+
+                            is Violations -> NavEntry(key) {
+                                val viewModel: ViolationsViewModel =
+                                    koinViewModel(viewModelStoreOwner = sessionStoreOwner)
+                                ViolationsScreen(viewModel)
+                            }
+
+                            is LeaveRequests -> NavEntry(key) {
+                                val viewModel: LeaveRequestsViewModel =
+                                    koinViewModel(viewModelStoreOwner = sessionStoreOwner)
+                                LeaveRequestsScreen(viewModel)
+                            }
+
+                            is BreakRequests -> NavEntry(key) {
+                                val viewModel: BreakRequestsViewModel =
+                                    koinViewModel(viewModelStoreOwner = sessionStoreOwner)
+                                BreakRequestsScreen(viewModel)
                             }
 
                             is Profile -> NavEntry(key) {

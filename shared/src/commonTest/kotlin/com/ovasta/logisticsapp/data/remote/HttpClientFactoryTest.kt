@@ -3,6 +3,7 @@ package com.ovasta.logisticsapp.data.remote
 import com.ovasta.logisticsapp.base.exception.APIException
 import com.ovasta.logisticsapp.base.exception.NetworkException
 import com.ovasta.logisticsapp.presentation.home.data.HomeApi
+import com.ovasta.logisticsapp.presentation.myWork.data.MyWorkApi
 import com.ovasta.logisticsapp.presentation.home.data.model.ChangeStatusRequest
 import com.ovasta.logisticsapp.presentation.orderDetails.data.OrderDetailsApi
 import com.ovasta.logisticsapp.presentation.profile.data.WalletApi
@@ -57,7 +58,7 @@ class HttpClientFactoryTest {
 
         assertTrue(response.data!!.isOnline)
         val request = requests.single()
-        assertEquals("http://167.172.209.252/api/logistics/get-partner-status", request.url.toString())
+        assertEquals("${BASE_URL}get-partner-status", request.url.toString())
         assertEquals(HttpMethod.Get, request.method)
         assertEquals("Bearer token-1", request.headers[HttpHeaders.Authorization])
         assertEquals("application/json", request.headers.getAll(HttpHeaders.Accept)?.joinToString())
@@ -82,15 +83,12 @@ class HttpClientFactoryTest {
 
     @Test
     fun sendsQueryParametersAndJsonBodies() = runTest {
-        val api = HomeApi(client(handler = okJson()))
+        val client = client(handler = okJson())
 
-        api.getPartnerStatistics(month = 5, year = 2026)
-        api.changePartnerStatus(ChangeStatusRequest(isOnline = true, lat = 30.1))
+        MyWorkApi(client).getViolations(page = 2, perPage = 20)
+        HomeApi(client).changePartnerStatus(ChangeStatusRequest(isOnline = true, lat = 30.1))
 
-        assertEquals(
-            "http://167.172.209.252/api/logistics/partner-statistics?month=5&year=2026",
-            requests[0].url.toString()
-        )
+        assertEquals("${BASE_URL}violations?page=2&per_page=20", requests[0].url.toString())
         val body = requests[1].body as TextContent
         assertEquals(HttpMethod.Post, requests[1].method)
         assertEquals("""{"online":true,"lat":30.1}""", body.text)
@@ -105,7 +103,7 @@ class HttpClientFactoryTest {
         orderApi.uploadOrderImage(orderId = 7, jpeg = byteArrayOf(1, 2, 3))
         walletApi.createTopUpRequest(amount = "150.5", proof = byteArrayOf(4, 5))
 
-        assertEquals("http://167.172.209.252/api/logistics/sales-orders/7/images", requests[0].url.toString())
+        assertEquals("${BASE_URL}sales-orders/7/images", requests[0].url.toString())
         val imageForm = requests[0].body.toByteArray().decodeToString()
         assertTrue("name=image" in imageForm || "name=\"image\"" in imageForm, imageForm)
         assertTrue("filename=\"image.jpg\"" in imageForm, imageForm)

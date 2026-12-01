@@ -1,4 +1,4 @@
-package com.ovasta.logisticsapp.presentation.profile.presentation.components
+package com.ovasta.logisticsapp.base.components.sharedComposable
 
 import com.ovasta.logisticsapp.shared.resources.Res
 import com.ovasta.logisticsapp.shared.resources.ic_price
@@ -43,7 +43,7 @@ import com.ovasta.logisticsapp.base.xsMedium
 import com.ovasta.logisticsapp.base.xsRegular
 import com.ovasta.logisticsapp.base.ext.sdp
 
-/** Shared card look for the wallet and charge list rows (matches the order details cards). */
+/** Shared card look for list rows, e.g. wallet transactions (matches the order details cards). */
 @Composable
 fun Modifier.walletCardSurface(): Modifier {
     val shape = RoundedCornerShape(8.sdp)

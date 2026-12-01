@@ -113,17 +113,21 @@ modules with these iOS bindings, one for every type in `KoinModulesTest.platform
 - [x] `iosApp/iosApp/new_order_alert.caf`, converted with
       `afconvert androidApp/src/main/res/raw/new_order_alert.mp3 iosApp/iosApp/new_order_alert.caf -d ima4 -f caff -v`.
       It's 10 s, within the 30 s limit. Optionally pad it to about 25 s for an alarm-like push.
-- [ ] Use the seller app's AppDelegate pattern:
+- [ ] Written on Windows (2026-12-01) in `AppDelegate.swift` and `IosPush.kt`, not compiled or
+      run yet. Build it on the Mac and check each item on a device:
   - [ ] permission and `registerForRemoteNotifications`, with the APNs token passed to `Messaging`
-  - [ ] the FCM token passed into Kotlin: `PushTokenBridge.shared.token = fcmToken` for
-        `PushTokenProvider`, and `SettingsRepository.updateFcmToken`
-  - [ ] `willPresent` returns `[.banner, .sound]`; just `[.banner]` while Home's in-app alarm is playing
-  - [ ] `didReceive` calls `PendingOrderLink.shared.onNotificationTapped(type:orderId:)` with the
-        push's `data["type"]` and `data["order_id"]`. `AppNavHost` opens the order; a `new_order`
+  - [ ] the FCM token passed into Kotlin through `IosPush.shared.onFcmToken(token:)`, which sets
+        `PushTokenBridge.token` for `PushTokenProvider` and uploads it with
+        `SettingsRepository.updateFcmToken` when it differs from the saved one
+  - [ ] `willPresent` returns `[.banner, .list, .sound]`. Optionally just `[.banner]` while Home's
+        in-app alarm is playing
+  - [ ] `didReceive` calls `IosPush.shared.onNotificationTapped(type:orderId:)` with the push's
+        `data["type"]` and `data["order_id"]`. `PendingDeepLink` maps it to a screen: an order,
+        or for internal couriers Violations (`violation`, `appeal_decision`), Leave requests
+        (`leave_decision`), My Work (`tier_change`) and Wallet (`withdrawal`). A `new_order`
         only opens the app.
-  - [ ] At launch, when a user is logged in and no token is cached, fetch the FCM token and
-        upload it. This matches `checkAndSendFcmToken()` in the Android `LogisticsApp`; the
-        refresh callback alone misses drivers whose token never changes.
+  - [ ] At launch the Messaging delegate reports the current token, so a logged-in driver whose
+        token was never uploaded gets it uploaded (Android's `checkAndSendFcmToken()`).
 - [ ] Xcode capabilities: Push Notifications, Background Modes (location, remote notifications),
       Time Sensitive Notifications. `iosApp.entitlements` already declares these.
 - [ ] Backend: new-order pushes send `apns.payload.aps.sound = "new_order_alert.caf"` and

@@ -5,8 +5,12 @@ package com.ovasta.logisticsapp.presentation.nav
 data object Splash
 data object Login
 data object Home
+data object MyWork
 data object Profile
 data object Charge
 data object Wallet
+data object Violations
+data object LeaveRequests
+data object BreakRequests
 data object AvailableTasks
 data class TaskDetails(val taskId: Int)

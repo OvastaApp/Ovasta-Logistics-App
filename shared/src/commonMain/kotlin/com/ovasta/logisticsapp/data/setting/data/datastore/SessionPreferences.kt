@@ -20,6 +20,8 @@ data class SessionPreferences(
     val isTracking: Boolean = false,
     val fcmToken: String = "",
     val locationConsentShown: Boolean = false,
+    // The tier level the courier was last shown, to tell them once when it changes
+    val lastSeenTierLevel: Int? = null,
 )
 
 /** How [SessionPreferences] is stored as JSON on every platform. */

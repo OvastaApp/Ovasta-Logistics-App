@@ -2,10 +2,12 @@ package com.ovasta.logisticsapp.presentation.profile.presentation
 
 import com.ovasta.logisticsapp.shared.resources.Res
 import com.ovasta.logisticsapp.shared.resources.arrow_narrow_left
+import com.ovasta.logisticsapp.shared.resources.break_requests
 import com.ovasta.logisticsapp.shared.resources.charge
 import com.ovasta.logisticsapp.shared.resources.ic_logout
 import com.ovasta.logisticsapp.shared.resources.ic_profile
 import com.ovasta.logisticsapp.shared.resources.language
+import com.ovasta.logisticsapp.shared.resources.leave_requests
 import com.ovasta.logisticsapp.shared.resources.logout
 import com.ovasta.logisticsapp.shared.resources.profile
 import com.ovasta.logisticsapp.shared.resources.profile_image
@@ -62,7 +64,9 @@ import com.ovasta.logisticsapp.base.components.sharedComposable.LocalNavigator
 import com.ovasta.logisticsapp.base.local.AppLanguage
 import com.ovasta.logisticsapp.base.smMedium
 import com.ovasta.logisticsapp.base.smNormal
+import com.ovasta.logisticsapp.presentation.nav.BreakRequests
 import com.ovasta.logisticsapp.presentation.nav.Charge
+import com.ovasta.logisticsapp.presentation.nav.LeaveRequests
 import com.ovasta.logisticsapp.presentation.nav.Wallet
 import com.ovasta.logisticsapp.presentation.profile.presentation.components.LanguageBottomSheet
 import com.ovasta.logisticsapp.presentation.profile.presentation.components.LogoutDialog
@@ -79,7 +83,9 @@ fun ProfileScreen(viewModel: ProfileViewModel) {
             onChargeClick = { navigator.push(Charge) },
             onWalletClick = { navigator.push(Wallet) },
             onLanguageSelected = viewModel::changeLanguage,
-            onLogoutConfirmed = viewModel::logout
+            onLogoutConfirmed = viewModel::logout,
+            onLeaveRequestsClick = { navigator.push(LeaveRequests) },
+            onBreakRequestsClick = { navigator.push(BreakRequests) }
         )
     }
 }
@@ -90,7 +96,9 @@ fun ProfileContent(
     onChargeClick: () -> Unit,
     onWalletClick: () -> Unit,
     onLanguageSelected: (AppLanguage) -> Unit,
-    onLogoutConfirmed: () -> Unit
+    onLogoutConfirmed: () -> Unit,
+    onLeaveRequestsClick: () -> Unit = {},
+    onBreakRequestsClick: () -> Unit = {}
 ) {
     var isLogoutDialogVisible by rememberSaveable { mutableStateOf(false) }
     var isLanguageSheetVisible by rememberSaveable { mutableStateOf(false) }
@@ -149,7 +157,7 @@ fun ProfileContent(
 
             Spacer(modifier = Modifier.height(20.sdp))
 
-            if (viewState.isOutsource) {
+            if (viewState.isOutsource == true) {
                 ProfileItemCard(
                     title = stringResource(Res.string.charge),
                     onClick = onChargeClick
@@ -160,6 +168,20 @@ fun ProfileContent(
                 ProfileItemCard(
                     title = stringResource(Res.string.wallet),
                     onClick = onWalletClick
+                )
+
+                Spacer(modifier = Modifier.height(10.sdp))
+            } else if (viewState.isOutsource == false) {
+                ProfileItemCard(
+                    title = stringResource(Res.string.leave_requests),
+                    onClick = onLeaveRequestsClick
+                )
+
+                Spacer(modifier = Modifier.height(10.sdp))
+
+                ProfileItemCard(
+                    title = stringResource(Res.string.break_requests),
+                    onClick = onBreakRequestsClick
                 )
 
                 Spacer(modifier = Modifier.height(10.sdp))

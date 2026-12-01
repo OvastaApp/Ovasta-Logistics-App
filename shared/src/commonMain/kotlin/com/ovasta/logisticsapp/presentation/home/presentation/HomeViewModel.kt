@@ -10,8 +10,8 @@ import com.ovasta.logisticsapp.shared.resources.phone_number_not_available
 
 import androidx.lifecycle.viewModelScope
 import com.ovasta.logisticsapp.base.BaseViewModel
-import com.ovasta.logisticsapp.data.User
 import com.ovasta.logisticsapp.data.setting.data.ISettingsRepository
+import com.ovasta.logisticsapp.presentation.myWork.data.CourierStatusRepository
 import com.ovasta.logisticsapp.presentation.home.data.DeviceLocation
 import com.ovasta.logisticsapp.presentation.home.data.IHomeRepository
 import com.ovasta.logisticsapp.presentation.home.data.OrderAlarm
@@ -38,6 +38,7 @@ class HomeViewModel(
     private val orderAlarm: OrderAlarm,
     private val deviceLocation: DeviceLocation,
     private val seenTaskStore: SeenTaskStore,
+    private val courierStatusRepository: CourierStatusRepository,
 ) : BaseViewModel() {
     private val _viewState = MutableStateFlow(HomeViewState())
     val viewState = _viewState.asStateFlow()
@@ -191,6 +192,7 @@ class HomeViewModel(
     }
 
     init {
+        observeCourierStatus()
         getPartnerStatus()
         loadHomeData()
         getAssignedOrders()
@@ -414,15 +416,6 @@ class HomeViewModel(
                     toAddress = tasksScreenAction.toAddress,
                     note = tasksScreenAction.note,
                 )
-            }
-
-            is HomeScreenActions.OnMonthYearFilterChanged -> {
-                _viewState.update {
-                    it.copy(
-                        monthFilter = tasksScreenAction.month, yearFilter = tasksScreenAction.year
-                    )
-                }
-                getPartnerStatistics()
             }
         }
     }
@@ -653,74 +646,31 @@ class HomeViewModel(
     }
 
     /**
-     * Outsource agents (per the logged-in user) load `home` for their wallet warning; the others
-     * load the partner statistics, which outsource agents don't see.
+     * Refreshes the courier's status (`home`, plus `tier` for internal couriers). As before, only
+     * an outsource agent is told when `home` fails: an internal courier didn't load it until now.
      */
     private fun loadHomeData() {
         viewModelScope.launch {
-            val isOutsource = settingsRepository.getUseData()?.isOutsource == true
-            _viewState.update { it.copy(isOutsource = isOutsource) }
-            if (isOutsource) getHome() else getPartnerStatistics()
-        }
-    }
-
-    private fun getHome() {
-        viewModelScope.launch {
+            val wasOutsource = courierStatusRepository.loadSavedOutsourceFlag() == true
             kotlin.runCatching {
-                homeRepository.getHome()
-            }.onSuccess { response ->
-                val home = response.data
-                _viewState.update {
-                    it.copy(walletWarning = home?.walletWarning?.takeIf { warning -> warning.isNotBlank() })
-                }
-                home?.courier?.isOutsource?.let { isOutsource -> updateOutsourceFlag(isOutsource) }
+                courierStatusRepository.refresh()
             }.onFailure {
-                updateViewStateWithFail(it)
+                if (wasOutsource) updateViewStateWithFail(it)
             }
         }
     }
 
-    /**
-     * Applies the outsource flag from `home` when it differs from the logged-in user's, saving it
-     * so later screens (and launches) use it too. An agent who is no longer outsource gets the
-     * partner statistics instead of the wallet warning.
-     */
-    private suspend fun updateOutsourceFlag(isOutsource: Boolean) {
-        val user = settingsRepository.getUseData() ?: return
-        if (user.isOutsource == isOutsource) return
-        settingsRepository.saveUserData(user.withOutsource(isOutsource))
-        _viewState.update {
-            it.copy(isOutsource = isOutsource, walletWarning = it.walletWarning.takeIf { isOutsource })
-        }
-        if (!isOutsource) getPartnerStatistics()
-    }
-
-    private fun User.withOutsource(isOutsource: Boolean) = User(
-        id = id,
-        deliveryId = deliveryId,
-        districtId = districtId,
-        name = name,
-        mobile = mobile,
-        email = email,
-        userTypeId = userTypeId,
-        available = available,
-        isOutsource = isOutsource,
-        token = token,
-    )
-
-    private fun getPartnerStatistics(
-    ) {
+    private fun observeCourierStatus() {
         viewModelScope.launch {
-            setComposeUILoading(true)
-            kotlin.runCatching {
-                homeRepository.getPartnerStatistics(
-                    viewState.value.monthFilter, viewState.value.yearFilter
-                )
-            }.onSuccess { response ->
-                setComposeUILoading(false)
-                updateUiState(viewState.value.copy(partnerStatistics = response.data))
-            }.onFailure {
-                updateViewStateWithFail(it)
+            courierStatusRepository.status.collect { status ->
+                _viewState.update {
+                    it.copy(
+                        isOutsource = status.isOutsource ?: it.isOutsource,
+                        walletWarning = status.walletWarning,
+                        isSuspended = status.isSuspended,
+                        tier = status.tier
+                    )
+                }
             }
         }
     }

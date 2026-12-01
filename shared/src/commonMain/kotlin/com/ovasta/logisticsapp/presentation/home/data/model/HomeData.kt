@@ -8,6 +8,8 @@ import kotlinx.serialization.Serializable
 data class HomeData(
     @SerialName("courier") val courier: HomeCourier? = null,
     @SerialName("wallet_balance") val walletBalance: Double? = null,
+    // What an internal courier can withdraw (see WalletSummary)
+    @SerialName("wallet_available_balance") val walletAvailableBalance: Double? = null,
     // The lowest the wallet balance may go (a negative number)
     @SerialName("max_wallet_negative_amount") val maxWalletNegativeAmount: Double? = null,
     @SerialName("daily_profit") val dailyProfit: Double? = null,

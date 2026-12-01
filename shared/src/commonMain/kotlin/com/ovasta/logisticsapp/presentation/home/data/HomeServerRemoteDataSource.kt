@@ -16,11 +16,6 @@ class HomeServerRemoteDataSource(private val homeApi: HomeApi) : IHomeServerRemo
 
     override suspend fun getPartnerStatus() = homeApi.getPartnerStatus()
 
-    override suspend fun getPartnerStatistics(
-        month: Int,
-        year: Int,
-    ) = homeApi.getPartnerStatistics(month, year)
-
     override suspend fun getHome() = homeApi.getHome()
 
     override suspend fun changeOrderStatus(orderId: Int, status: OrderSteps): ApiResponse<JsonElement> {

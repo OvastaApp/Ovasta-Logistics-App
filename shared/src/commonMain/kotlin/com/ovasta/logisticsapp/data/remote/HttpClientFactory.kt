@@ -36,7 +36,14 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNames
 
-const val BASE_URL = "http://167.172.209.252/api/logistics/"
+@Suppress("unused")
+private const val PRODUCTION_BASE_URL = "http://167.172.209.252/api/logistics/"
+
+// TEMPORARY: the backend's test server with the tier, violations, leave and wallet endpoints.
+// Set BASE_URL back to PRODUCTION_BASE_URL (and drop the ngrok header below) before a release.
+private const val TEST_BASE_URL = "https://f461-2001-8f8-1425-e2e0-99d9-2cd6-562b-d09d.ngrok-free.app/api/logistics/"
+
+const val BASE_URL = TEST_BASE_URL
 
 private const val IDENTIFIER_HASH = "\$2a\$12\$BeuZVyrk1vlnlws5ljkRnuHA5UypUwVW3gyGoFaGvpdF5sgeSzXr2"
 
@@ -83,6 +90,8 @@ fun createHttpClient(
         header(ACCEPT, "application/json")
         header(IDENTIFIER, IDENTIFIER_HASH)
         header(LANG, "ar")
+        // ngrok's free tunnel answers with an HTML warning page unless this is sent
+        if (BASE_URL == TEST_BASE_URL) header("ngrok-skip-browser-warning", "true")
     }
 
     install(createClientPlugin("AccessToken") {

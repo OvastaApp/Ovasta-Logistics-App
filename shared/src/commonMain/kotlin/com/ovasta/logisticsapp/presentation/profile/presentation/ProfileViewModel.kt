@@ -37,7 +37,7 @@ class ProfileViewModel(
                 it.copy(
                     agentName = user?.name.orEmpty(),
                     phoneNumber = user?.mobile.orEmpty(),
-                    isOutsource = user?.isOutsource == true
+                    isOutsource = user?.isOutsource
                 )
             }
         }

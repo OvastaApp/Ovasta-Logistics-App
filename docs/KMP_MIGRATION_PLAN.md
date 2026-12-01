@@ -174,7 +174,7 @@ Move the logic into common code and keep only the "location source + keep-alive"
 }
 ```
 - `time-sensitive` breaks through Focus modes. It needs the **Time Sensitive Notifications** capability, which Apple does not have to approve. Do not plan on Critical Alerts: that entitlement is Apple-approved and normally refused for delivery apps.
-- Also add `type` and `order_id` to `data` so a tap can open the order on both platforms. ✅ The app side is in the shared `PendingOrderLink`:
+- Also add `type` and `order_id` to `data` so a tap can open the order on both platforms. ✅ The app side is in the shared `PendingDeepLink` (it also maps the internal couriers' violation, appeal, leave, tier and withdrawal pushes to their screens):
   - `type: "new_order"` only opens the app, because the order isn't the driver's yet and Home shows its alert sheet from Firestore.
   - Any other `type` with an `order_id` (for example an assigned or updated order) opens TaskDetails on top of Home once the driver is logged in.
   - The backend should send `order_id` as a string, as FCM requires for data values.
@@ -184,7 +184,7 @@ Move the logic into common code and keep only the "location source + keep-alive"
 - `requestAuthorization([.alert, .sound, .badge])` and APNs → `Messaging.apnsToken`.
 - In `messaging(didReceiveRegistrationToken:)`, forward the token through a Kotlin bridge object, the way the seller app's `CrashlyticsBridge` works, so the shared `SettingsRepository.updateFcmToken` uploads it.
 - `willPresent`: in the foreground, return `[.banner, .sound]` so the custom sound plays. If Home is visible, the in-app alarm takes over: return `[.banner]` and let `AlarmPlayer` loop.
-- `didReceive` (tap): call `PendingOrderLink.onNotificationTapped(type, orderId)` with the push's `data`.
+- `didReceive` (tap): call `IosPush.onNotificationTapped(type, orderId)`, which hands it to `PendingDeepLink`, with the push's `data`.
 - Xcode capabilities: Push Notifications, Background Modes (location, remote notifications), Time Sensitive Notifications. Upload the APNs auth key to the Firebase console.
 
 **In-app looping alarm (foreground only, same as Android today)**
@@ -198,7 +198,7 @@ Move the logic into common code and keep only the "location source + keep-alive"
 
 **Android fix included in the migration**
 - ✅ In `FcmService`, drop the broken `isAtLeast(CREATED)` branch and always post new-order messages to `delivery_task_channel_v2`. The unused background channel is now deleted at startup.
-- ✅ Read `type` and `order_id` and add them to the tap `PendingIntent`. `MainActivity` is `singleTop` and hands the extras to `PendingOrderLink`, both from our notification and from the one the system shows while the app is in the background.
+- ✅ Read `type` and `order_id` and add them to the tap `PendingIntent`. `MainActivity` is `singleTop` and hands the extras to `PendingDeepLink`, both from our notification and from the one the system shows while the app is in the background.
 - ✅ The unused `OrderVibrator` was removed rather than wired in.
 
 ## Critical files
@@ -222,7 +222,7 @@ These were missing from the plan. Each is marked done, or says who owns it.
 
 **Fixed on the `kmp` branch**
 - ✅ **401 handling.** Nothing provided `LogoutListener`, so an expired token did nothing. `AppNavHost` now provides it: on the first 401 it goes to Login, stops tracking and clears the session, without calling the logout endpoint (which would be refused too). `BaseScreen` reports each 401 once instead of on every recomposition.
-- ✅ **Notification tap opens the order** (`PendingOrderLink`, see the notifications section).
+- ✅ **Notification tap opens the order** (`PendingDeepLink`, see the notifications section).
 - ✅ **Background location.** `ACCESS_BACKGROUND_LOCATION` was declared but never requested. It's removed, which matches the "When In Use" decision: a location foreground service started while the app is open only needs the while-in-use permission.
 - ✅ **Tracking notification.** It's in Arabic and English ("Location sharing is on"), no longer "Location Tracker" with raw coordinates. The notification channel names are translated too.
 - ✅ **Dead code removed:** the Geocoder binding, `OrderVibrator`, `MainViewModel`, the never-used `EncryptedSharedPreferences` (and the `security-crypto` dependency), and the background notification channel.
@@ -234,7 +234,7 @@ These were missing from the plan. Each is marked done, or says who owns it.
 - [ ] **Automated tests** (Compose UI tests of the main flow, instrumented tests) are deferred, by choice. The existing unit tests cover the network, session, number and date formats, tracking pipeline and Koin graphs.
 - [ ] **CI.** There's no `.github` yet. It would build `:androidApp` and run the unit tests on every push, plus a macOS job that builds the iOS app. `:shared:iosSimulatorArm64Test` can't link yet: the test executable needs the Firebase frameworks on its linker path (`docs/IOS_MAC_TASKS.md`, task 1).
 - [ ] **Merge and release plan.** Merge `main` into `kmp` whenever `main` gets new commits. Ship Android from `kmp` first as a normal Play staged rollout (for example 10% → 50% → 100%) and merge into `main` once it's stable. Then ship iOS through TestFlight.
-- [ ] **Version numbers.** Keep iOS (`iosApp/project.yml`, now 1.0.25 / 25; Android is still 1.0.24 / 24) and Android `versionName` / `versionCode` in step, so a crash report's version means the same code on both platforms.
+- [ ] **Version numbers.** Keep iOS (`iosApp/project.yml`, both now 1.0.26 / 26) and Android `versionName` / `versionCode` in step, so a crash report's version means the same code on both platforms.
 - [ ] **README.** Explain how to build each app: JDK 17, `google-services.json` and `GoogleService-Info.plist` (both git-ignored), `xcodegen` and `pod install`.
 - [ ] **App Review material** for iOS: background-location justification (Guideline 2.5.4) and a demo driver account that can go online.
 

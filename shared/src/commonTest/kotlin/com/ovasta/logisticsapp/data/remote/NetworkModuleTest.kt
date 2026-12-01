@@ -8,6 +8,10 @@ import com.ovasta.logisticsapp.data.setting.sessionModule
 import com.ovasta.logisticsapp.presentation.auth.login.data.LoginApi
 import com.ovasta.logisticsapp.presentation.home.data.HomeApi
 import com.ovasta.logisticsapp.presentation.home.data.IHomeServerRemoteDataSource
+import com.ovasta.logisticsapp.presentation.breaks.data.IBreakRepository
+import com.ovasta.logisticsapp.presentation.leave.data.ILeaveRepository
+import com.ovasta.logisticsapp.presentation.myWork.data.CourierStatusRepository
+import com.ovasta.logisticsapp.presentation.myWork.data.IMyWorkRepository
 import com.ovasta.logisticsapp.presentation.orderDetails.data.OrderDetailsApi
 import com.ovasta.logisticsapp.presentation.profile.data.WalletApi
 import io.ktor.client.engine.HttpClientEngine
@@ -45,5 +49,9 @@ class NetworkModuleTest {
         assertNotNull(koin.get<WalletApi>())
         assertNotNull(koin.get<IHomeServerRemoteDataSource>())
         assertNotNull(koin.get<ISettingsRemoteDataSource>())
+        assertNotNull(koin.get<IMyWorkRepository>())
+        assertNotNull(koin.get<ILeaveRepository>())
+        assertNotNull(koin.get<IBreakRepository>())
+        assertNotNull(koin.get<CourierStatusRepository>())
     }
 }

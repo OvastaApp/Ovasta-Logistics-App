@@ -51,11 +51,12 @@ import com.ovasta.logisticsapp.base.mdRegular
 import com.ovasta.logisticsapp.presentation.home.data.model.AssignedDeliveryTask
 import com.ovasta.logisticsapp.presentation.home.data.model.HomeTask
 import com.ovasta.logisticsapp.presentation.home.data.model.OrderSteps
-import com.ovasta.logisticsapp.presentation.home.data.model.PartnerStatistics
 import com.ovasta.logisticsapp.presentation.home.data.model.DeliveryTask
 import com.ovasta.logisticsapp.presentation.home.presentation.HomeItemActions
 import com.ovasta.logisticsapp.presentation.home.presentation.HomeScreenActions
 import com.ovasta.logisticsapp.presentation.home.presentation.HomeViewState
+import com.ovasta.logisticsapp.presentation.myWork.presentation.components.SuspensionBanner
+import com.ovasta.logisticsapp.presentation.myWork.presentation.components.TierSummaryCard
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.ovasta.logisticsapp.base.ext.sdp
@@ -66,11 +67,11 @@ fun TasksContent(
     viewState: HomeViewState,
     currency: String,
     startedTaskId: Int,
-    partnerStatistics: PartnerStatistics?,
     onTasksScreenAction: (HomeScreenActions) -> Unit,
     onTaskItemAction: (HomeItemActions) -> Unit,
     // Checked before opening an order action's dialog / sheet; the ViewModel re-checks on submit
     ensureLocationTracking: () -> Boolean = { true },
+    onTierClick: () -> Unit = {},
 ) {
     val showToast = remember { mutableStateOf(false) }
     val toastText = viewState.showToastMessage?.let { stringResource(it) }
@@ -144,34 +145,27 @@ fun TasksContent(
                             onToggle = { onTasksScreenAction(HomeScreenActions.ToggleTracking) })
                     }
 
+                    // Internal couriers only: outsource agents never load a tier
+                    viewState.tier?.takeIf { it.level != null }?.let { tier ->
+                        item(key = "tier") {
+                            Spacer(modifier = Modifier.height(8.sdp))
+                            TierSummaryCard(tier = tier, onClick = onTierClick)
+                        }
+                    }
+
+                    // Shown whether tracking or not: a suspended courier can still go online
+                    if (viewState.isSuspended) {
+                        item(key = "suspension") {
+                            Spacer(modifier = Modifier.height(8.sdp))
+                            SuspensionBanner()
+                        }
+                    }
+
                     // Wallet warning from `home`, shown whether tracking or not
                     viewState.walletWarning?.let { warning ->
                         item(key = "wallet_warning") {
                             Spacer(modifier = Modifier.height(8.sdp))
                             WalletWarningCard(message = warning)
-                        }
-                    }
-
-                    // Partner statistics
-                    if (partnerStatistics != null && viewState.isTracking) {
-                        item(key = "statistics") {
-                            Spacer(modifier = Modifier.height(8.sdp))
-                            PartnerStatisticsSection(
-                                statistics = partnerStatistics,
-                                selectedMonth = viewState.monthFilter,
-                                selectedYear = viewState.yearFilter,
-                                onMonthYearChanged = { month, year ->
-                                    onTasksScreenAction(
-                                        HomeScreenActions.OnMonthYearFilterChanged(
-                                            month, year
-                                        )
-                                    )
-                                })
-                        }
-                    } else if (!viewState.isTracking && viewState.isOutsource == false) {
-                        item(key = "statistics_hint") {
-                            Spacer(modifier = Modifier.height(8.sdp))
-                            StatisticsTrackingHint()
                         }
                     }
 
@@ -371,7 +365,6 @@ fun TasksContentPreview() {
     ),
         currency = "EGP",
         startedTaskId = -1,
-        partnerStatistics = null,
         onTasksScreenAction = {},
         onTaskItemAction = {})
 }

@@ -10,7 +10,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.core.app.ActivityCompat
 import androidx.core.view.WindowCompat
 import com.ovasta.logisticsapp.base.local.LocaleHelper
-import com.ovasta.logisticsapp.presentation.nav.PendingOrderLink
+import com.ovasta.logisticsapp.presentation.nav.PendingDeepLink
 import com.ovasta.logisticsapp.shared.App
 
 class MainActivity : ComponentActivity() {
@@ -53,9 +53,9 @@ class MainActivity : ComponentActivity() {
      */
     private fun openTappedOrder(intent: Intent?) {
         val extras = intent?.extras ?: return
-        PendingOrderLink.onNotificationTapped(
-            type = extras.getString(PendingOrderLink.KEY_TYPE),
-            orderId = extras.getString(PendingOrderLink.KEY_ORDER_ID)
+        PendingDeepLink.onNotificationTapped(
+            type = extras.getString(PendingDeepLink.KEY_TYPE),
+            orderId = extras.getString(PendingDeepLink.KEY_ORDER_ID)
         )
     }
 }

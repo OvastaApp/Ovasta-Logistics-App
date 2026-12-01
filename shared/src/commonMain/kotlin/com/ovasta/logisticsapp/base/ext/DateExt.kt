@@ -13,8 +13,9 @@ import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 import kotlin.time.Instant
 
-// The backend sends dates without an offset (e.g. delivery-orders "assigned_at") in Cairo time
-private val SERVER_TIME_ZONE = TimeZone.of("Africa/Cairo")
+// The backend sends dates without an offset (e.g. delivery-orders "assigned_at") in Cairo time,
+// and its day boundaries (the nightly wallet settlement, leave days) are Cairo's too
+internal val SERVER_TIME_ZONE = TimeZone.of("Africa/Cairo")
 
 // 31/10/2026
 private val DISPLAY_DATE_FORMAT = LocalDate.Format {
@@ -29,6 +30,32 @@ private val DISPLAY_TIME_FORMAT = LocalTime.Format {
 /** Today's date in the device's time zone. */
 @OptIn(ExperimentalTime::class)
 fun today(): LocalDate = Clock.System.todayIn(TimeZone.currentSystemDefault())
+
+/** Today's date in Cairo, the backend's day. */
+@OptIn(ExperimentalTime::class)
+fun todayInCairo(): LocalDate = Clock.System.todayIn(SERVER_TIME_ZONE)
+
+/** "31/10/2026". */
+fun LocalDate.toDisplayDate(): String = format(DISPLAY_DATE_FORMAT)
+
+/** "03:30 PM", kept left-to-right so "PM" stays after the time inside Arabic text. */
+fun LocalTime.toDisplayTime(): String = "⁦${format(DISPLAY_TIME_FORMAT)}⁩"
+
+/** The date and time in Cairo at [millis] since the epoch. */
+@OptIn(ExperimentalTime::class)
+fun cairoDateTimeAt(millis: Long): LocalDateTime =
+    Instant.fromEpochMilliseconds(millis).toLocalDateTime(SERVER_TIME_ZONE)
+
+/** This Cairo date and time as millis since the epoch. */
+@OptIn(ExperimentalTime::class)
+fun LocalDateTime.cairoEpochMillis(): Long = toInstant(SERVER_TIME_ZONE).toEpochMilliseconds()
+
+/**
+ * A server date ("2026-11-20") or date-time as "20/11/2026", or unchanged if it can't be read.
+ * A date alone is shown as is, without moving it into the device's time zone.
+ */
+fun String.toDisplayDay(): String =
+    runCatching { LocalDate.parse(trim()).toDisplayDate() }.getOrElse { toDisplayDate() }
 
 /**
  * Parses a server date string into epoch millis, or null if it can't be read.

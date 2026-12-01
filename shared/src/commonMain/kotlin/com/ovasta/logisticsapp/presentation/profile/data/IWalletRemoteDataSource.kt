@@ -2,6 +2,7 @@ package com.ovasta.logisticsapp.presentation.profile.data
 
 import com.ovasta.logisticsapp.data.PaginatedData
 import com.ovasta.logisticsapp.presentation.profile.data.model.TopUpRequest
+import com.ovasta.logisticsapp.presentation.profile.data.model.WalletSummary
 import com.ovasta.logisticsapp.presentation.profile.data.model.WalletTransaction
 
 interface IWalletRemoteDataSource {
@@ -13,4 +14,9 @@ interface IWalletRemoteDataSource {
 
     /** Sends a top-up request for [amount], uploading [proof] (the transfer photo) with it. */
     suspend fun createTopUpRequest(amount: Double, proof: ByteArray)
+
+    suspend fun getWallet(): WalletSummary
+
+    /** Withdraws [amount] from the available balance (internal couriers). */
+    suspend fun withdraw(amount: Double)
 }

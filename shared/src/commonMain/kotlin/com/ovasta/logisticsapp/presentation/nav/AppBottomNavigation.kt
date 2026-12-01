@@ -3,7 +3,9 @@ package com.ovasta.logisticsapp.presentation.nav
 import com.ovasta.logisticsapp.shared.resources.Res
 import com.ovasta.logisticsapp.shared.resources.home
 import com.ovasta.logisticsapp.shared.resources.ic_home
+import com.ovasta.logisticsapp.shared.resources.ic_my_work
 import com.ovasta.logisticsapp.shared.resources.ic_profile
+import com.ovasta.logisticsapp.shared.resources.my_work
 import com.ovasta.logisticsapp.shared.resources.profile
 
 import org.jetbrains.compose.resources.DrawableResource
@@ -35,22 +37,29 @@ enum class BottomNavTab(
     val labelRes: StringResource
 ) {
     HomeTab(Home, Res.drawable.ic_home, Res.string.home),
+    // Internal couriers only: their tier, earnings and violations
+    MyWorkTab(MyWork, Res.drawable.ic_my_work, Res.string.my_work),
     ProfileTab(Profile, Res.drawable.ic_profile, Res.string.profile);
 
     companion object {
         fun isTopLevel(route: Any?): Boolean = entries.any { it.route == route }
+
+        /** The tabs a courier sees; outsource agents (or not known yet) don't get My Work. */
+        fun visibleTabs(isInternalCourier: Boolean): List<BottomNavTab> =
+            if (isInternalCourier) entries else entries - MyWorkTab
     }
 }
 
 @Composable
 fun AppBottomNavigation(
     currentRoute: Any?,
+    tabs: List<BottomNavTab>,
     onTabSelected: (BottomNavTab) -> Unit
 ) {
     Column {
         HorizontalDivider(color = Gray200)
         NavigationBar(containerColor = Base_white) {
-            BottomNavTab.entries.forEach { tab ->
+            tabs.forEach { tab ->
                 val isSelected = tab.route == currentRoute
                 NavigationBarItem(
                     selected = isSelected,
@@ -83,5 +92,9 @@ fun AppBottomNavigation(
 @Preview(showBackground = true)
 @Composable
 fun AppBottomNavigationPreview() {
-    AppBottomNavigation(currentRoute = Home, onTabSelected = {})
+    AppBottomNavigation(
+        currentRoute = Home,
+        tabs = BottomNavTab.visibleTabs(isInternalCourier = true),
+        onTabSelected = {}
+    )
 }

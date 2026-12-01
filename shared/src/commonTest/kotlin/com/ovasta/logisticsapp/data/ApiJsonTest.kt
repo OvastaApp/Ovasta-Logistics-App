@@ -1,7 +1,6 @@
 package com.ovasta.logisticsapp.data
 
 import com.ovasta.logisticsapp.presentation.home.data.model.ChangeStatusRequest
-import com.ovasta.logisticsapp.presentation.home.data.model.PartnerStatistics
 import com.ovasta.logisticsapp.presentation.home.data.model.PartnerStatus
 import com.ovasta.logisticsapp.presentation.profile.data.model.WalletTransaction
 import kotlinx.serialization.json.Json
@@ -57,19 +56,13 @@ class ApiJsonTest {
     }
 
     @Test
-    fun decodesPaginatedAndNestedLists() {
+    fun decodesPaginatedLists() {
         val page = apiJson.decodeFromString<ApiResponse<PaginatedData<WalletTransaction>>>(
             """{"data":{"current_page":1,"last_page":2,"total":3,
                 "data":[{"id":1,"amount":-20.5,"type":"delivery_debit"}]}}"""
         ).data!!
         assertTrue(page.hasNextPage)
         assertFalse(page.data!!.single().isCredit)
-
-        val stats = apiJson.decodeFromString<PartnerStatistics>(
-            """{"orders_count":"4","incentives":{"milestones":null}}"""
-        )
-        assertEquals(4, stats.ordersCount)
-        assertTrue(stats.incentives!!.milestones.isEmpty())
     }
 
     @Test

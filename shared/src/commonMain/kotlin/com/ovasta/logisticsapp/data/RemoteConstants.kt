@@ -8,6 +8,8 @@ object RemoteConstants {
     const val LOST_CONNECTION_STATUS_CODE = -2
     const val SERVER_ERROR = 500
     const val UNAUTHORIZED_CODE = 401
+    // An action the backend refuses for a reason it explains, e.g. an appeal window that closed
+    const val FORBIDDEN_CODE = 403
     const val CACHE_NAME = "maxman_http_cache"
     const val CACHE_SIZE = 50 * 1024 * 1024L
 

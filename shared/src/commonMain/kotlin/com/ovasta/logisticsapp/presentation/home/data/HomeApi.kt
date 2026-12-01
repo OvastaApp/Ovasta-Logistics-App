@@ -7,7 +7,6 @@ import com.ovasta.logisticsapp.presentation.home.data.model.AssignedDeliveryTask
 import com.ovasta.logisticsapp.presentation.home.data.model.ChangeStatusRequest
 import com.ovasta.logisticsapp.presentation.home.data.model.CreateDeliveryOrderRequest
 import com.ovasta.logisticsapp.presentation.home.data.model.HomeData
-import com.ovasta.logisticsapp.presentation.home.data.model.PartnerStatistics
 import com.ovasta.logisticsapp.presentation.home.data.model.PartnerStatus
 import com.ovasta.logisticsapp.presentation.home.data.model.UpdateFeesRequest
 import io.ktor.client.HttpClient
@@ -25,12 +24,6 @@ class HomeApi(private val client: HttpClient) {
 
     suspend fun getPartnerStatus(): ApiResponse<PartnerStatus> =
         client.get("get-partner-status").body()
-
-    suspend fun getPartnerStatistics(month: Int, year: Int): ApiResponse<PartnerStatistics> =
-        client.get("partner-statistics") {
-            parameter("month", month)
-            parameter("year", year)
-        }.body()
 
     /** The courier's account and wallet state, including whether they are an outsource agent. */
     suspend fun getHome(): ApiResponse<HomeData?> = client.get("home").body()

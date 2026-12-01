@@ -68,14 +68,14 @@ import com.ovasta.logisticsapp.base.xsMedium
 import com.ovasta.logisticsapp.base.xsRegular
 import com.ovasta.logisticsapp.presentation.profile.data.model.TopUpRequest
 import com.ovasta.logisticsapp.presentation.profile.data.model.TopUpStatus
-import com.ovasta.logisticsapp.presentation.profile.presentation.components.CreatedAtLines
-import com.ovasta.logisticsapp.presentation.profile.presentation.components.EmptyListMessage
-import com.ovasta.logisticsapp.presentation.profile.presentation.components.ListSectionHeader
-import com.ovasta.logisticsapp.presentation.profile.presentation.components.LoadMoreEffect
-import com.ovasta.logisticsapp.presentation.profile.presentation.components.LoadingMoreIndicator
+import com.ovasta.logisticsapp.base.components.sharedComposable.CreatedAtLines
+import com.ovasta.logisticsapp.base.components.sharedComposable.EmptyListMessage
+import com.ovasta.logisticsapp.base.components.sharedComposable.ListSectionHeader
+import com.ovasta.logisticsapp.base.components.sharedComposable.LoadMoreEffect
+import com.ovasta.logisticsapp.base.components.sharedComposable.LoadingMoreIndicator
 import com.ovasta.logisticsapp.presentation.profile.presentation.components.NewTopUpBottomSheet
-import com.ovasta.logisticsapp.presentation.profile.presentation.components.formatAmount
-import com.ovasta.logisticsapp.presentation.profile.presentation.components.walletCardSurface
+import com.ovasta.logisticsapp.base.components.sharedComposable.formatAmount
+import com.ovasta.logisticsapp.base.components.sharedComposable.walletCardSurface
 import com.ovasta.logisticsapp.base.ext.sdp
 
 /** Largest top-up proof we upload: under 100 KB (99,999 bytes, so it fits either KB definition). */

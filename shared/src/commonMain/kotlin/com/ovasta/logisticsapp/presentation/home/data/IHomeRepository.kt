@@ -3,10 +3,8 @@ package com.ovasta.logisticsapp.presentation.home.data
 import kotlinx.serialization.json.JsonElement
 import com.ovasta.logisticsapp.data.ApiResponse
 import com.ovasta.logisticsapp.presentation.home.data.model.AssignedDeliveryTask
-import com.ovasta.logisticsapp.presentation.home.data.model.HomeData
 import com.ovasta.logisticsapp.presentation.home.data.model.HomeTask
 import com.ovasta.logisticsapp.presentation.home.data.model.OrderSteps
-import com.ovasta.logisticsapp.presentation.home.data.model.PartnerStatistics
 import com.ovasta.logisticsapp.presentation.home.data.model.PartnerStatus
 import com.ovasta.logisticsapp.presentation.home.data.model.DeliveryTask
 import com.ovasta.logisticsapp.presentation.home.data.model.UpdateFeesRequest
@@ -24,12 +22,12 @@ interface IHomeRepository {
     ): Flow<List<DeliveryTask>>
 
     /**
-     * Starts location tracking by launching the LocationTrackerService
+     * Starts location tracking by launching the LocationTrackerService
      */
     suspend fun startLocationTracking()
 
     /**
-     * Stops location tracking by stopping the LocationTrackerService
+     * Stops location tracking by stopping the LocationTrackerService
      */
     suspend fun stopLocationTracking()
 
@@ -43,14 +41,6 @@ interface IHomeRepository {
     suspend fun changePartnerStatus(isOnline: Boolean, lat: Double? = null, long: Double? = null)
 
     suspend fun getPartnerStatus(): ApiResponse<PartnerStatus>
-
-    suspend fun getPartnerStatistics(
-        month: Int,
-        year: Int,
-    ): ApiResponse<PartnerStatistics>
-
-    /** The courier's account and wallet state, including whether they are an outsource agent. */
-    suspend fun getHome(): ApiResponse<HomeData?>
 
     suspend fun getAssignedDeliveryOrders(): List<AssignedDeliveryTask>
 

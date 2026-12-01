@@ -22,8 +22,8 @@ android {
         applicationId = "com.ovasta.logisticsapp"
         minSdk = 24
         targetSdk = 36
-        versionCode = 24
-        versionName = "1.0.24"
+        versionCode = 26
+        versionName = "1.0.26"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     }

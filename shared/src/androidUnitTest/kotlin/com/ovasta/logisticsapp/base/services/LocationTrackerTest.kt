@@ -6,10 +6,8 @@ import com.ovasta.logisticsapp.presentation.home.data.GeoPoint
 import com.ovasta.logisticsapp.presentation.home.data.IHomeRepository
 import com.ovasta.logisticsapp.presentation.home.data.model.AssignedDeliveryTask
 import com.ovasta.logisticsapp.presentation.home.data.model.DeliveryTask
-import com.ovasta.logisticsapp.presentation.home.data.model.HomeData
 import com.ovasta.logisticsapp.presentation.home.data.model.HomeTask
 import com.ovasta.logisticsapp.presentation.home.data.model.OrderSteps
-import com.ovasta.logisticsapp.presentation.home.data.model.PartnerStatistics
 import com.ovasta.logisticsapp.presentation.home.data.model.PartnerStatus
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
@@ -40,8 +38,6 @@ class LocationTrackerTest {
         override suspend fun stopLocationTracking() = TODO()
         override suspend fun changePartnerStatus(isOnline: Boolean, lat: Double?, long: Double?) = TODO()
         override suspend fun getPartnerStatus(): ApiResponse<PartnerStatus> = TODO()
-        override suspend fun getPartnerStatistics(month: Int, year: Int): ApiResponse<PartnerStatistics> = TODO()
-        override suspend fun getHome(): ApiResponse<HomeData?> = TODO()
         override suspend fun getAssignedDeliveryOrders(): List<AssignedDeliveryTask> = TODO()
         override suspend fun startSalesOrder(orderId: Int) = TODO()
         override suspend fun changeOrderStatus(orderId: Int, status: OrderSteps): ApiResponse<JsonElement> = TODO()

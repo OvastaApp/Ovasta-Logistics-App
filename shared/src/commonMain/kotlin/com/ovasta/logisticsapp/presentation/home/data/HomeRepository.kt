@@ -43,13 +43,6 @@ class HomeRepository(
 
     override suspend fun getPartnerStatus() = homeServerRemoteDataSource.getPartnerStatus()
 
-    override suspend fun getPartnerStatistics(
-        month: Int,
-        year: Int,
-    ) = homeServerRemoteDataSource.getPartnerStatistics(month, year)
-
-    override suspend fun getHome() = homeServerRemoteDataSource.getHome()
-
     override suspend fun getAssignedDeliveryOrders() =
         homeServerRemoteDataSource.getAssignedDeliveryOrders()
 

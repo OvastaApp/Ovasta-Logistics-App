@@ -2,6 +2,7 @@ package com.ovasta.logisticsapp.presentation.profile.data
 
 import com.ovasta.logisticsapp.data.PaginatedData
 import com.ovasta.logisticsapp.presentation.profile.data.model.TopUpRequest
+import com.ovasta.logisticsapp.presentation.profile.data.model.WalletSummary
 import com.ovasta.logisticsapp.presentation.profile.data.model.WalletTransaction
 
 class WalletRepository(
@@ -15,4 +16,8 @@ class WalletRepository(
 
     override suspend fun createTopUpRequest(amount: Double, proof: ByteArray) =
         walletRemoteDataSource.createTopUpRequest(amount, proof)
+
+    override suspend fun getWallet(): WalletSummary = walletRemoteDataSource.getWallet()
+
+    override suspend fun withdraw(amount: Double) = walletRemoteDataSource.withdraw(amount)
 }
