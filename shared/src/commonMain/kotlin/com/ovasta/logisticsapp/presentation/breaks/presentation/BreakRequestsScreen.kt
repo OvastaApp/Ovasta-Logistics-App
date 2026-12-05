@@ -49,11 +49,13 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import com.ovasta.logisticsapp.base.Base_white
@@ -381,9 +383,16 @@ private fun NewBreakBottomSheet(
             }
 
             Spacer(modifier = Modifier.height(12.sdp))
+            // Held here, not read back from the ViewModel: on iOS a keystroke that lands before
+            // the StateFlow round-trip resets the input to the older text, the caret ends up in
+            // the wrong place and Arabic letters come out of order
+            var reason by remember { mutableStateOf(TextFieldValue(form.reason)) }
             OutlinedTextField(
-                value = form.reason,
-                onValueChange = onReasonChange,
+                value = reason,
+                onValueChange = {
+                    reason = it
+                    onReasonChange(it.text)
+                },
                 textStyle = mdMedium,
                 label = { Text(stringResource(Res.string.break_reason), style = xsMedium) },
                 minLines = 2,

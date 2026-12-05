@@ -36,10 +36,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import com.ovasta.logisticsapp.base.Base_white
@@ -384,9 +388,16 @@ private fun AppealBottomSheet(
             }
 
             Spacer(modifier = Modifier.height(16.sdp))
+            // Held here, not read back from the ViewModel: on iOS a keystroke that lands before
+            // the StateFlow round-trip resets the input to the older text, the caret ends up in
+            // the wrong place and Arabic letters come out of order
+            var note by remember(form.violation.id) { mutableStateOf(TextFieldValue(form.note)) }
             OutlinedTextField(
-                value = form.note,
-                onValueChange = onNoteChange,
+                value = note,
+                onValueChange = {
+                    note = it
+                    onNoteChange(it.text)
+                },
                 textStyle = mdMedium,
                 label = { Text(stringResource(Res.string.appeal_note_label), style = xsMedium) },
                 isError = form.serverError != null,

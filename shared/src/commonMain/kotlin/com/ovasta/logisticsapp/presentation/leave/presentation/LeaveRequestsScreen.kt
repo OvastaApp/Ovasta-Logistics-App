@@ -55,6 +55,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import com.ovasta.logisticsapp.base.Base_white
@@ -420,9 +421,16 @@ private fun NewLeaveBottomSheet(
             ReasonPicker(selected = form.reason, onReasonSelected = onReasonSelected)
 
             Spacer(modifier = Modifier.height(12.sdp))
+            // Held here, not read back from the ViewModel: on iOS a keystroke that lands before
+            // the StateFlow round-trip resets the input to the older text, the caret ends up in
+            // the wrong place and Arabic letters come out of order
+            var note by remember { mutableStateOf(TextFieldValue(form.note)) }
             OutlinedTextField(
-                value = form.note,
-                onValueChange = onNoteChange,
+                value = note,
+                onValueChange = {
+                    note = it
+                    onNoteChange(it.text)
+                },
                 textStyle = mdMedium,
                 label = { Text(stringResource(Res.string.leave_note), style = xsMedium) },
                 minLines = 2,
