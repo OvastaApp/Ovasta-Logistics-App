@@ -44,7 +44,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,9 +58,11 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.tooling.preview.Preview
 import com.ovasta.logisticsapp.base.Base_white
@@ -96,11 +97,10 @@ object LoginContentTestTag {
 fun LoginScreen(
     viewModel: LoginViewModel
 ) {
+    // Cleared before the first frame rather than after it: the fields keep their own text,
+    // starting from this state, and the ViewModel outlives the screen (e.g. after logging out)
+    remember(viewModel) { viewModel.onAction(LoginAction.ResetState) }
     val viewState by viewModel.viewState.collectAsState()
-
-    LaunchedEffect(Unit) {
-        viewModel.onAction(LoginAction.ResetState)
-    }
 
     BaseScreen(viewModel = viewModel) {
         LoginContent(
@@ -117,6 +117,11 @@ private fun LoginContent(
 ) {
     val keyboard = LocalSoftwareKeyboardController.current
     var passwordVisible by remember { mutableStateOf(false) }
+    // Held here, not read back from the ViewModel: on iOS a keystroke that lands before the
+    // StateFlow round-trip leaves the keyboard's own copy of the text out of step with the field.
+    // Once that copy was at the length limit, every new digit was refused while 9 showed
+    var phone by remember { mutableStateOf(TextFieldValue(viewState.phoneNumber)) }
+    var password by remember { mutableStateOf(TextFieldValue(viewState.password)) }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -162,11 +167,13 @@ private fun LoginContent(
                             if (viewState.isPhoneValid) Gray200 else Primary,
                             shape = RoundedCornerShape(8.sdp)
                         ),
-                    value = viewState.phoneNumber,
+                    value = phone,
                     onValueChange = { input ->
-                        if (input.length <= 11) {
-                            onAction(LoginAction.PhoneNumberChanged(input))
-                        }
+                        // Trimmed to its digits rather than refused, so the field and the
+                        // keyboard always agree
+                        val digits = loginPhoneDigits(input.text)
+                        phone = if (digits == input.text) input else TextFieldValue(digits, TextRange(digits.length))
+                        onAction(LoginAction.PhoneNumberChanged(digits))
                     },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Phone,
@@ -218,11 +225,11 @@ private fun LoginContent(
                             if (viewState.isPasswordValid) Gray200 else Primary,
                             shape = RoundedCornerShape(8.sdp)
                         ),
-                    value = viewState.password,
+                    value = password,
                     onValueChange = { input ->
-                        if (input.length <= 20) {
-                            onAction(LoginAction.PasswordChanged(input))
-                        }
+                        val text = input.text.take(MAX_PASSWORD_LENGTH)
+                        password = if (text == input.text) input else TextFieldValue(text, TextRange(text.length))
+                        onAction(LoginAction.PasswordChanged(text))
                     },
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Password,

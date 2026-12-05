@@ -3,9 +3,7 @@ package com.ovasta.logisticsapp.base.services
 import com.ovasta.logisticsapp.presentation.home.data.GeoPoint
 import com.ovasta.logisticsapp.presentation.home.data.IHomeRepository
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.asin
 import kotlin.math.cos
@@ -15,13 +13,11 @@ import kotlin.math.sqrt
 /**
  * Turns the platform's location fixes into the driver's logged position (Firestore
  * online_drivers/{id}) and reports tracking health to [LocationTrackingMonitor]. The platform
- * owns the fixes and keeping the app alive (LocationTrackerService on Android). Tracking runs
- * exactly while the driver is online, so it also runs the backend [heartbeat].
+ * owns the fixes and keeping the app alive (LocationTrackerService on Android).
  */
 class LocationTracker(
     private val homeRepository: IHomeRepository,
     private val monitor: LocationTrackingMonitor,
-    private val heartbeat: OnlineHeartbeat,
 ) {
 
     /**
@@ -30,22 +26,9 @@ class LocationTracker(
      * or more. A write the server doesn't confirm within [LOG_TIMEOUT_MS] (e.g. while offline)
      * counts as failed and doesn't move the last logged point.
      *
-     * The [heartbeat] runs alongside, from the start until tracking stops.
-     *
      * @param onFix called with every fix, e.g. to show it in a notification
      */
     suspend fun track(fixes: Flow<GeoPoint>, onFix: (GeoPoint) -> Unit = {}) {
-        coroutineScope {
-            val heartbeatJob = launch { heartbeat.run() }
-            try {
-                logFixes(fixes, onFix)
-            } finally {
-                heartbeatJob.cancel()
-            }
-        }
-    }
-
-    private suspend fun logFixes(fixes: Flow<GeoPoint>, onFix: (GeoPoint) -> Unit) {
         monitor.onTrackingStarted()
         var lastLogged: GeoPoint? = null
         fixes.collect { fix ->

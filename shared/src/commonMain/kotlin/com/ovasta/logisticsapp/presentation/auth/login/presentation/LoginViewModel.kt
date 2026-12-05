@@ -128,7 +128,7 @@ class LoginViewModel(
     private fun isValidMobile(mobile: String): Boolean {
         return when {
             mobile.isEmpty() -> false
-            mobile.length != 11 -> false
+            mobile.length != PHONE_LENGTH -> false
             else -> true
         }
     }
@@ -138,6 +138,26 @@ class LoginViewModel(
             password.isEmpty() -> false
             password.length < 4 -> false
             else -> true
+        }
+    }
+}
+
+/** An Egyptian mobile number, e.g. "01012345678". */
+internal const val PHONE_LENGTH = 11
+
+internal const val MAX_PASSWORD_LENGTH = 20
+
+/**
+ * What the phone field keeps of [input]: its digits, Arabic-Indic ones (an Arabic keyboard's
+ * "٠١٢") as Western, and no more than [PHONE_LENGTH] of them.
+ */
+internal fun loginPhoneDigits(input: String): String = buildString {
+    for (char in input) {
+        if (length == PHONE_LENGTH) break
+        when (char) {
+            in '0'..'9' -> append(char)
+            in '\u0660'..'\u0669' -> append('0' + (char - '\u0660'))
+            in '\u06F0'..'\u06F9' -> append('0' + (char - '\u06F0'))
         }
     }
 }

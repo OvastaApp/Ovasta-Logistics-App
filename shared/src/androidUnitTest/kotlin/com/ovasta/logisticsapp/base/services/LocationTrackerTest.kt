@@ -11,16 +11,11 @@ import com.ovasta.logisticsapp.presentation.home.data.model.OrderSteps
 import com.ovasta.logisticsapp.presentation.home.data.model.PartnerStatus
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonElement
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LocationTrackerTest {
@@ -58,24 +53,7 @@ class LocationTrackerTest {
 
     private val repository = FakeHomeRepository()
     private val monitor = LocationTrackingMonitor(deviceLocation)
-    /** Runs until cancelled, recording whether it is running. */
-    private class FakeHeartbeat : OnlineHeartbeat {
-        var starts = 0
-        var isRunning = false
-
-        override suspend fun run() {
-            starts++
-            isRunning = true
-            try {
-                awaitCancellation()
-            } finally {
-                isRunning = false
-            }
-        }
-    }
-
-    private val heartbeat = FakeHeartbeat()
-    private val tracker = LocationTracker(repository, monitor, heartbeat)
+    private val tracker = LocationTracker(repository, monitor)
 
     // About 1.1 m per 0.00001 degree of latitude
     private val start = GeoPoint(30.000000, 31.000000)
@@ -114,31 +92,6 @@ class LocationTrackerTest {
 
         // The hung first write didn't count, so the next fix is written even though it is close
         assertEquals(listOf(fiveMetersNorth), repository.sent)
-    }
-
-    @Test
-    fun `the heartbeat runs while tracking and stops with it`() = runTest {
-        val fixes = MutableSharedFlow<GeoPoint>()
-        val tracking = launch { tracker.track(fixes) }
-        runCurrent()
-        assertTrue(heartbeat.isRunning)
-
-        fixes.emit(start)
-        runCurrent()
-        assertEquals(listOf(start), repository.sent)
-        assertTrue(heartbeat.isRunning)
-
-        // Going offline stops the tracking, and the heartbeat with it
-        tracking.cancel()
-        runCurrent()
-        assertFalse(heartbeat.isRunning)
-        assertEquals(1, heartbeat.starts)
-    }
-
-    @Test
-    fun `the heartbeat isn't left running when the fixes end`() = runTest {
-        tracker.track(flowOf(start))
-        assertFalse(heartbeat.isRunning)
     }
 
     @Test
