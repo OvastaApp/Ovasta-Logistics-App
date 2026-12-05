@@ -1,25 +1,20 @@
 package com.ovasta.logisticsapp.presentation.profile.presentation.charge
 
 import com.ovasta.logisticsapp.shared.resources.Res
-import com.ovasta.logisticsapp.shared.resources.approved_amount
 import com.ovasta.logisticsapp.shared.resources.charge
 import com.ovasta.logisticsapp.shared.resources.charge_placeholder
 import com.ovasta.logisticsapp.shared.resources.ic_add
 import com.ovasta.logisticsapp.shared.resources.new_top_up
-import com.ovasta.logisticsapp.shared.resources.price_currency
-import com.ovasta.logisticsapp.shared.resources.rejection_reason
 import com.ovasta.logisticsapp.shared.resources.top_up_requests
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,46 +31,34 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import com.ovasta.logisticsapp.base.Base_white
 import com.ovasta.logisticsapp.base.CenteredTextAppBar
-import com.ovasta.logisticsapp.base.Error500
 import com.ovasta.logisticsapp.base.Gray100
 import com.ovasta.logisticsapp.base.Gray200
-import com.ovasta.logisticsapp.base.Gray500
-import com.ovasta.logisticsapp.base.Gray600
 import com.ovasta.logisticsapp.base.Primary
-import com.ovasta.logisticsapp.base.StatusCanceled
-import com.ovasta.logisticsapp.base.StatusDelivered
-import com.ovasta.logisticsapp.base.StatusPending
 import com.ovasta.logisticsapp.base.components.sharedComposable.BaseScreen
 import com.ovasta.logisticsapp.base.platform.PickedImage
 import com.ovasta.logisticsapp.base.platform.rememberImagePicker
 import com.ovasta.logisticsapp.base.components.sharedComposable.LocalNavigator
-import com.ovasta.logisticsapp.base.lgSemiBold
 import com.ovasta.logisticsapp.base.mdMedium
-import com.ovasta.logisticsapp.base.xsMedium
-import com.ovasta.logisticsapp.base.xsRegular
 import com.ovasta.logisticsapp.presentation.profile.data.model.TopUpRequest
 import com.ovasta.logisticsapp.presentation.profile.data.model.TopUpStatus
-import com.ovasta.logisticsapp.base.components.sharedComposable.CreatedAtLines
 import com.ovasta.logisticsapp.base.components.sharedComposable.EmptyListMessage
 import com.ovasta.logisticsapp.base.components.sharedComposable.ListSectionHeader
 import com.ovasta.logisticsapp.base.components.sharedComposable.LoadMoreEffect
 import com.ovasta.logisticsapp.base.components.sharedComposable.LoadingMoreIndicator
 import com.ovasta.logisticsapp.presentation.profile.presentation.components.NewTopUpBottomSheet
-import com.ovasta.logisticsapp.base.components.sharedComposable.formatAmount
-import com.ovasta.logisticsapp.base.components.sharedComposable.walletCardSurface
+import com.ovasta.logisticsapp.presentation.profile.presentation.components.WalletRequestCard
 import com.ovasta.logisticsapp.base.ext.sdp
 
 /** Largest top-up proof we upload: under 100 KB (99,999 bytes, so it fits either KB definition). */
@@ -191,7 +174,7 @@ fun ChargeContent(
                             EmptyListMessage(message = stringResource(Res.string.charge_placeholder))
                         }
                     } else {
-                        items(requests) { request -> TopUpRequestCard(request = request) }
+                        items(requests) { request -> WalletRequestCard(request = request) }
 
                         if (viewState.isLoadingMore) {
                             item(key = "loading_more") { LoadingMoreIndicator() }
@@ -239,80 +222,6 @@ private fun NewTopUpBar(onClick: () -> Unit) {
             )
         }
     }
-}
-
-@Composable
-private fun TopUpRequestCard(request: TopUpRequest) {
-    val status = TopUpStatus.fromId(request.status)
-    Column(
-        modifier = Modifier
-            .walletCardSurface()
-            .padding(12.sdp)
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(Res.string.price_currency, formatAmount(request.amount ?: 0.0)),
-                style = lgSemiBold.copy(color = Primary)
-            )
-            if (status != null) TopUpStatusTag(status = status)
-        }
-
-        request.createdAt?.let { createdAt ->
-            Spacer(modifier = Modifier.height(4.sdp))
-            CreatedAtLines(createdAt = createdAt)
-        }
-
-        // The reviewer approved a different amount than requested
-        request.adjustedAmount?.takeIf { status != TopUpStatus.REJECTED }?.let { adjustedAmount ->
-            Spacer(modifier = Modifier.height(4.sdp))
-            Text(
-                text = stringResource(
-                    Res.string.approved_amount,
-                    stringResource(Res.string.price_currency, formatAmount(adjustedAmount))
-                ),
-                style = xsMedium.copy(color = StatusDelivered)
-            )
-            request.adjustmentReason?.takeIf { it.isNotBlank() }?.let { reason ->
-                Text(text = reason, style = xsMedium.copy(color = Gray600))
-            }
-        }
-
-        if (status == TopUpStatus.REJECTED) {
-            request.rejectionReason?.takeIf { it.isNotBlank() }?.let { reason ->
-                Spacer(modifier = Modifier.height(4.sdp))
-                Text(
-                    text = stringResource(Res.string.rejection_reason, reason),
-                    style = xsMedium.copy(color = Error500)
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun TopUpStatusTag(status: TopUpStatus) {
-    val color = when (status) {
-        TopUpStatus.PENDING -> StatusPending
-        TopUpStatus.APPROVED -> StatusDelivered
-        TopUpStatus.REJECTED -> StatusCanceled
-    }
-    Text(
-        text = stringResource(status.labelRes),
-        style = xsMedium.copy(color = color),
-        modifier = Modifier
-            .background(
-                color.copy(alpha = 0.1f),
-                RoundedCornerShape(16.sdp)
-            )
-            .padding(
-                horizontal = 10.sdp,
-                vertical = 4.sdp
-            )
-    )
 }
 
 @Preview(showSystemUi = true, showBackground = true, locale = "ar")

@@ -4,6 +4,7 @@ import com.ovasta.logisticsapp.data.PaginatedData
 import com.ovasta.logisticsapp.presentation.profile.data.model.TopUpRequest
 import com.ovasta.logisticsapp.presentation.profile.data.model.WalletSummary
 import com.ovasta.logisticsapp.presentation.profile.data.model.WalletTransaction
+import com.ovasta.logisticsapp.presentation.profile.data.model.WithdrawalRequest
 
 interface IWalletRemoteDataSource {
     /** Fetches one page (starting at 1) of the wallet's transactions. */
@@ -19,4 +20,7 @@ interface IWalletRemoteDataSource {
 
     /** Withdraws [amount] from the available balance (internal couriers). */
     suspend fun withdraw(amount: Double)
+
+    /** Fetches one page (starting at 1) of the courier's withdrawal requests (internal couriers). */
+    suspend fun getWithdrawals(page: Int): PaginatedData<WithdrawalRequest>
 }

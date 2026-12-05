@@ -2,15 +2,11 @@ package com.ovasta.logisticsapp.presentation.profile.presentation.wallet
 
 import androidx.lifecycle.viewModelScope
 import com.ovasta.logisticsapp.base.BaseViewModel
-import com.ovasta.logisticsapp.base.exception.APIException
 import com.ovasta.logisticsapp.base.exception.toComposeUIException
 import com.ovasta.logisticsapp.base.ext.ToastEvent
-import com.ovasta.logisticsapp.base.ext.formatDecimal
-import com.ovasta.logisticsapp.data.RemoteConstants
 import com.ovasta.logisticsapp.presentation.home.data.IHomeServerRemoteDataSource
 import com.ovasta.logisticsapp.presentation.myWork.data.CourierStatusRepository
 import com.ovasta.logisticsapp.presentation.profile.data.IWalletRepository
-import com.ovasta.logisticsapp.presentation.profile.data.model.validateWithdrawAmount
 import com.ovasta.logisticsapp.shared.resources.Res
 import com.ovasta.logisticsapp.shared.resources.withdraw_success
 import kotlinx.coroutines.async
@@ -29,6 +25,15 @@ class WalletViewModel(
     private val _viewState = MutableStateFlow(WalletViewState())
     val viewState = _viewState.asStateFlow()
 
+    /** The withdraw sheet (internal couriers only). */
+    val withdrawFlow = WithdrawFlow(
+        scope = viewModelScope,
+        walletRepository = walletRepository,
+        reloadBalance = ::loadWallet,
+        onWithdrawn = { emitToastEvent(ToastEvent.ResourceToastEvent(Res.string.withdraw_success)) },
+        onError = { emitComposeUIExceptionEvent(it.toComposeUIException()) },
+    )
+
     init {
         viewModelScope.launch {
             courierStatusRepository.status.collect { status ->
@@ -45,6 +50,8 @@ class WalletViewModel(
     fun loadWallet() {
         if (_viewState.value.isLoading) return
         _viewState.update { it.copy(isLoading = true) }
+        // Keeps the Requests tab current too once it has been opened, e.g. after a withdrawal
+        _viewState.value.let { if (it.withdrawals != null || it.selectedTab == WalletTab.Requests) loadWithdrawals() }
         viewModelScope.launch {
             val isInternal = courierStatusRepository.loadSavedOutsourceFlag() == false
             _viewState.update { it.copy(isInternal = isInternal) }
@@ -58,12 +65,7 @@ class WalletViewModel(
                     if (isInternal) {
                         val wallet = walletRepository.getWallet()
                         courierStatusRepository.onWalletLoaded(wallet)
-                        _viewState.update {
-                            it.copy(
-                                availableBalance = wallet.availableBalance ?: 0.0,
-                                todayEarnings = wallet.dailyProfit
-                            )
-                        }
+                        _viewState.update { it.copy(availableBalance = wallet.availableBalance ?: 0.0) }
                     } else {
                         val home = homeServerRemoteDataSource.getHome().data
                         _viewState.update {
@@ -92,8 +94,18 @@ class WalletViewModel(
         }
     }
 
-    /** Appends the next page of transactions, if there is one and nothing is loading. */
+    fun selectTab(tab: WalletTab) {
+        _viewState.update { it.copy(selectedTab = tab) }
+        if (tab == WalletTab.Requests && _viewState.value.withdrawals == null) loadWithdrawals()
+    }
+
+    /** Appends the next page of the open tab's list. */
     fun loadNextPage() {
+        if (_viewState.value.selectedTab == WalletTab.Requests) loadNextWithdrawalsPage() else loadNextTransactionsPage()
+    }
+
+    /** Appends the next page of transactions, if there is one and nothing is loading. */
+    private fun loadNextTransactionsPage() {
         val state = _viewState.value
         if (state.isLoading || state.isLoadingMore || !state.hasNextPage) return
         val nextPage = state.currentPage + 1
@@ -121,64 +133,55 @@ class WalletViewModel(
         }
     }
 
-    fun openWithdraw() {
-        _viewState.update { it.copy(withdraw = WithdrawFormState()) }
-    }
-
-    fun closeWithdraw() {
-        if (_viewState.value.withdraw?.isSubmitting == true) return
-        _viewState.update { it.copy(withdraw = null) }
-    }
-
-    fun onWithdrawAmountChange(amountText: String) {
-        updateWithdraw { it.copy(amountText = amountText, amountError = null, serverError = null, isConfirming = false) }
-    }
-
-    /** Fills in the whole available balance. */
-    fun withdrawAll() {
-        onWithdrawAmountChange(_viewState.value.availableBalance.formatDecimal(maxDecimals = 2))
-    }
-
-    /** Checks the amount; when it can be sent, asks the courier to confirm it. */
-    fun reviewWithdraw() {
-        val form = _viewState.value.withdraw ?: return
-        val error = validateWithdrawAmount(form.amount, _viewState.value.availableBalance)
-        updateWithdraw { it.copy(amountError = error, isConfirming = error == null) }
-    }
-
-    fun editWithdraw() {
-        updateWithdraw { it.copy(isConfirming = false) }
-    }
-
-    fun confirmWithdraw() {
-        val form = _viewState.value.withdraw ?: return
-        val amount = form.amount ?: return
-        if (form.isSubmitting) return
-        updateWithdraw { it.copy(isSubmitting = true, serverError = null) }
+    /** (Re)loads the first page of withdrawal requests, keeping what is on screen until it arrives. */
+    private fun loadWithdrawals() {
+        if (_viewState.value.isLoadingWithdrawals) return
+        _viewState.update { it.copy(isLoadingWithdrawals = true) }
         viewModelScope.launch {
             kotlin.runCatching {
-                walletRepository.withdraw(amount)
-            }.onSuccess {
-                _viewState.update { it.copy(withdraw = null) }
-                emitToastEvent(ToastEvent.ResourceToastEvent(Res.string.withdraw_success))
-                loadWallet()
-            }.onFailure { error ->
-                // A refusal (suspended, more than available) is shown in the sheet with the new balance
-                if (error is APIException && error.code == RemoteConstants.FORBIDDEN_CODE) {
-                    updateWithdraw {
-                        it.copy(isSubmitting = false, isConfirming = false, serverError = error.errorMessage)
-                    }
-                    loadWallet()
-                } else {
-                    updateWithdraw { it.copy(isSubmitting = false) }
-                    emitComposeUIExceptionEvent(error.toComposeUIException())
+                walletRepository.getWithdrawals(page = FIRST_PAGE)
+            }.onSuccess { page ->
+                _viewState.update {
+                    it.copy(
+                        withdrawals = page.data.orEmpty(),
+                        withdrawalsTotalCount = page.total ?: page.data.orEmpty().size,
+                        withdrawalsPage = FIRST_PAGE,
+                        withdrawalsHasNextPage = page.hasNextPage,
+                        isLoadingWithdrawals = false
+                    )
                 }
+            }.onFailure {
+                _viewState.update { state -> state.copy(isLoadingWithdrawals = false) }
+                emitComposeUIExceptionEvent(it.toComposeUIException())
             }
         }
     }
 
-    private fun updateWithdraw(transform: (WithdrawFormState) -> WithdrawFormState) {
-        _viewState.update { state -> state.withdraw?.let { state.copy(withdraw = transform(it)) } ?: state }
+    private fun loadNextWithdrawalsPage() {
+        val state = _viewState.value
+        if (state.isLoadingWithdrawals || state.isLoadingMoreWithdrawals || !state.withdrawalsHasNextPage) return
+        val nextPage = state.withdrawalsPage + 1
+        _viewState.update { it.copy(isLoadingMoreWithdrawals = true) }
+        viewModelScope.launch {
+            kotlin.runCatching {
+                walletRepository.getWithdrawals(page = nextPage)
+            }.onSuccess { page ->
+                _viewState.update {
+                    it.copy(
+                        // A request sent since the first page shifts every page by one
+                        withdrawals = (it.withdrawals.orEmpty() + page.data.orEmpty())
+                            .distinctBy { request -> request.id },
+                        withdrawalsTotalCount = page.total ?: it.withdrawalsTotalCount,
+                        withdrawalsPage = nextPage,
+                        withdrawalsHasNextPage = page.hasNextPage,
+                        isLoadingMoreWithdrawals = false
+                    )
+                }
+            }.onFailure {
+                _viewState.update { state -> state.copy(isLoadingMoreWithdrawals = false) }
+                emitComposeUIExceptionEvent(it.toComposeUIException())
+            }
+        }
     }
 
     private companion object {

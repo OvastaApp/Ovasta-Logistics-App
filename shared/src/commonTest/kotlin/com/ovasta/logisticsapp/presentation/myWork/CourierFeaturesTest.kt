@@ -15,10 +15,12 @@ import com.ovasta.logisticsapp.presentation.leave.data.model.LeaveStatus
 import com.ovasta.logisticsapp.presentation.leave.data.model.LeaveType
 import com.ovasta.logisticsapp.presentation.leave.data.model.NewLeaveRequest
 import com.ovasta.logisticsapp.presentation.leave.data.model.expectedLeaveType
+import com.ovasta.logisticsapp.presentation.myWork.data.TierChange
 import com.ovasta.logisticsapp.presentation.myWork.data.model.CourierTier
 import com.ovasta.logisticsapp.presentation.myWork.data.model.Violation
 import com.ovasta.logisticsapp.presentation.myWork.data.model.ViolationAppeal
 import com.ovasta.logisticsapp.presentation.myWork.data.model.ViolationStatus
+import com.ovasta.logisticsapp.presentation.myWork.presentation.violations.violationTypeLabelRes
 import com.ovasta.logisticsapp.presentation.nav.LeaveRequests
 import com.ovasta.logisticsapp.presentation.nav.MyWork
 import com.ovasta.logisticsapp.presentation.nav.PendingDeepLink
@@ -26,7 +28,9 @@ import com.ovasta.logisticsapp.presentation.nav.Profile
 import com.ovasta.logisticsapp.presentation.nav.TaskDetails
 import com.ovasta.logisticsapp.presentation.nav.Violations
 import com.ovasta.logisticsapp.presentation.nav.Wallet
+import com.ovasta.logisticsapp.presentation.profile.data.model.TopUpStatus
 import com.ovasta.logisticsapp.presentation.profile.data.model.WalletSummary
+import com.ovasta.logisticsapp.presentation.profile.data.model.WithdrawalRequest
 import com.ovasta.logisticsapp.presentation.profile.data.model.WithdrawAmountError
 import com.ovasta.logisticsapp.presentation.profile.data.model.validateWithdrawAmount
 import kotlinx.datetime.LocalDate
@@ -34,6 +38,8 @@ import kotlinx.datetime.LocalTime
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -56,16 +62,52 @@ class CourierFeaturesTest {
         assertEquals(4, tier.progress?.cleanDays?.current)
         assertEquals(0.62f, tier.progress?.orders?.fraction)
         assertEquals(4.5, tier.progress?.minRating)
+        // Level 1 is the best, so level 3 works toward level 2
+        assertEquals(2, tier.nextLevel)
     }
 
     @Test
-    fun topTierHasNoProgress() {
+    fun levelOneIsTheTopTierAndHasNoProgress() {
         val tier = apiJson.decodeFromString<CourierTier>(
-            """{"tier_level":5,"rate":85,"is_suspended":true,"locked_until":"2026-12-20","progress_to_next_tier":null}"""
+            """{"tier_level":1,"rate":85,"is_suspended":true,"locked_until":"2026-12-20","progress_to_next_tier":null}"""
         )
         assertTrue(tier.isTopLevel)
+        assertNull(tier.nextLevel)
         assertTrue(tier.isSuspended)
         assertEquals("2026-12-20", tier.lockedUntil)
+    }
+
+    @Test
+    fun aLowerLevelNumberIsAPromotion() {
+        assertTrue(TierChange(from = 3, to = 2).isPromotion)
+        assertFalse(TierChange(from = 2, to = 5).isPromotion)
+        assertFalse(TierChange(from = 1, to = 2).isPromotion)
+    }
+
+    @Test
+    fun everyViolationTypeCodeHasALabel() {
+        val codes = listOf(
+            "SHIFT_LATE", "ORDER_LATE", "ORDER_LATE_MINOR", "ORDER_REJECTED", "BAD_RATING",
+            "ORDER_DAMAGED", "APP_DISAPPEARANCE", "ABSENCE_UNEXCUSED", "MISCONDUCT", "FRAUD",
+            "CASH_SHORTAGE", "COLLECTION_SHORTAGE",
+        )
+        codes.forEach { assertNotNull(violationTypeLabelRes(it), it) }
+        assertEquals(codes.size, codes.map { violationTypeLabelRes(it) }.toSet().size)
+        // An order's collection shortage isn't the shift's cash shortage
+        assertNotEquals(violationTypeLabelRes("CASH_SHORTAGE"), violationTypeLabelRes("COLLECTION_SHORTAGE"))
+        assertNull(violationTypeLabelRes("SOMETHING_NEW"))
+    }
+
+    @Test
+    fun decodesASuspendingCollectionShortage() {
+        val violation = apiJson.decodeFromString<Violation>(
+            """{"id":60,"type_code":"COLLECTION_SHORTAGE","order_type":"delivery","order_id":5521,"status":"confirmed",
+               "type":{"code":"COLLECTION_SHORTAGE","severity":"severe","tier_drop":2,"drop_to_level":null,
+                       "needs_admin_confirm":false,"suspends":true},"appeal":null}"""
+        )
+        assertEquals(2, violation.type?.tierDrop)
+        assertTrue(violation.type?.suspends == true)
+        assertEquals(5521, violation.orderId)
     }
 
     @Test
@@ -131,11 +173,12 @@ class CourierFeaturesTest {
         val now = at.toEpochMillisOrNull()!!
         val confirmed = apiJson.decodeFromString<Violation>(
             """{"id":6,"type_code":"MISCONDUCT","status":"confirmed","decided_at":"$at","can_appeal":false,
-               "type":{"code":"MISCONDUCT","severity":"severe","tier_drop":null,"drop_to_level":1},"appeal":null}"""
+               "type":{"code":"MISCONDUCT","severity":"severe","tier_drop":null,"drop_to_level":5},"appeal":null}"""
         )
         // Inside the assumed 24h window, but the backend says no
         assertFalse(confirmed.canAppeal(now))
-        assertEquals(1, confirmed.type?.dropToLevel)
+        // Straight to the bottom level
+        assertEquals(CourierTier.WORST_TIER_LEVEL, confirmed.type?.dropToLevel)
 
         // Outside the assumed window, but the backend says yes
         assertTrue(confirmed.copy(canAppealNow = true).canAppeal(now + 2 * Violation.APPEAL_WINDOW_MILLIS))
@@ -206,6 +249,10 @@ class CourierFeaturesTest {
         assertTrue(LeaveRequest(status = "approved", dateFrom = future).canCancel(today))
         assertFalse(LeaveRequest(status = "rejected", dateFrom = future).canCancel(today))
         assertFalse(LeaveRequest(status = "pending", dateFrom = "2026-12-01").canCancel(today))
+        // Some servers send the day as its midnight in their own time zone (here UTC+4)
+        val sentAsTimestamp = LeaveRequest(status = "pending", dateFrom = "2026-12-04T20:00:00.000000Z")
+        assertEquals(LocalDate(2026, 12, 5), sentAsTimestamp.startDate)
+        assertTrue(sentAsTimestamp.canCancel(today))
         assertEquals(LeaveStatus.Cancelled, LeaveRequest(status = "cancelled").leaveStatus)
     }
 
@@ -229,12 +276,12 @@ class CourierFeaturesTest {
     }
 
     @Test
-    fun withdrawAmountIsCheckedAgainstTheAvailableBalance() {
-        assertEquals(WithdrawAmountError.Empty, validateWithdrawAmount(null, 100.0))
-        assertEquals(WithdrawAmountError.BelowMinimum, validateWithdrawAmount(0.0, 100.0))
-        assertEquals(WithdrawAmountError.AboveAvailable, validateWithdrawAmount(100.01, 100.0))
-        assertNull(validateWithdrawAmount(0.01, 100.0))
-        assertNull(validateWithdrawAmount(100.0, 100.0))
+    fun withdrawAmountHasAMinimumButNoUpperLimit() {
+        assertEquals(WithdrawAmountError.Empty, validateWithdrawAmount(null))
+        assertEquals(WithdrawAmountError.BelowMinimum, validateWithdrawAmount(0.0))
+        assertNull(validateWithdrawAmount(0.01))
+        // More than the available balance is allowed
+        assertNull(validateWithdrawAmount(100_000.0))
     }
 
     @Test
@@ -253,5 +300,33 @@ class CourierFeaturesTest {
         assertEquals(listOf(MyWork, Violations), PendingDeepLink.backStackFor(Violations))
         assertEquals(listOf(Profile, LeaveRequests), PendingDeepLink.backStackFor(LeaveRequests))
         assertEquals(listOf(TaskDetails(5)), PendingDeepLink.backStackFor(TaskDetails(5)))
+    }
+
+    @Test
+    fun decodesWithdrawalRequests() {
+        // The backend's sample `wallet/withdrawals` page
+        val page = apiJson.decodeFromString<ApiResponse<PaginatedData<WithdrawalRequest>?>>(
+            """
+            {"status":200,"data":{"current_page":1,"data":[
+              {"id":57,"amount":300.000,"adjusted_amount":null,"adjustment_reason":null,"status":1,
+               "rejection_reason":null,"processed_at":null,"created_at":"2026-12-06T14:22:10.000000Z"},
+              {"id":52,"amount":500.000,"adjusted_amount":450.000,"adjustment_reason":"تم خصم رسوم إدارية",
+               "status":2,"rejection_reason":null,"processed_at":"2026-12-04T09:10:00.000000Z",
+               "created_at":"2026-12-03T18:05:44.000000Z"},
+              {"id":48,"amount":200.000,"adjusted_amount":null,"adjustment_reason":null,"status":3,
+               "rejection_reason":"الرصيد غير كافي","processed_at":"2026-12-01T11:00:00.000000Z",
+               "created_at":"2026-11-30T20:15:32.000000Z"}],
+             "first_page_url":"http://api.example.com/logistics/wallet/withdrawals?page=1","from":1,"last_page":1,
+             "next_page_url":null,"per_page":20,"prev_page_url":null,"to":3,"total":3}}
+            """
+        ).data!!
+        val requests = page.data!!
+        assertEquals(3, page.total)
+        assertFalse(page.hasNextPage)
+        assertEquals(listOf(TopUpStatus.PENDING, TopUpStatus.APPROVED, TopUpStatus.REJECTED), requests.map { TopUpStatus.fromId(it.status) })
+        assertEquals(300.0, requests[0].amount)
+        assertEquals(450.0, requests[1].adjustedAmount)
+        assertEquals("تم خصم رسوم إدارية", requests[1].adjustmentReason)
+        assertEquals("الرصيد غير كافي", requests[2].rejectionReason)
     }
 }

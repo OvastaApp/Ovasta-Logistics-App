@@ -82,7 +82,6 @@ import com.ovasta.logisticsapp.base.components.sharedComposable.walletCardSurfac
 import com.ovasta.logisticsapp.base.ext.currentTimeMillis
 import com.ovasta.logisticsapp.base.ext.sdp
 import com.ovasta.logisticsapp.base.ext.toDisplayDate
-import com.ovasta.logisticsapp.base.ext.toDisplayDay
 import com.ovasta.logisticsapp.base.ext.todayInCairo
 import com.ovasta.logisticsapp.base.lgMedium
 import com.ovasta.logisticsapp.base.mdMedium
@@ -268,7 +267,7 @@ private fun LeaveItem(leave: LeaveRequest, canCancel: Boolean, onCancelClick: ()
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = dateRangeText(leave.dateFrom, leave.dateTo),
+                text = dateRangeText(leave),
                 style = smSemiBold.copy(color = Gray800),
                 modifier = Modifier.weight(1f)
             )
@@ -315,9 +314,10 @@ private fun LeaveItem(leave: LeaveRequest, canCancel: Boolean, onCancelClick: ()
 }
 
 @Composable
-private fun dateRangeText(dateFrom: String?, dateTo: String?): String {
-    val from = dateFrom?.toDisplayDay().orEmpty()
-    val to = dateTo?.toDisplayDay()
+private fun dateRangeText(leave: LeaveRequest): String {
+    // Unreadable dates are shown as sent
+    val from = leave.startDate?.toDisplayDate() ?: leave.dateFrom.orEmpty()
+    val to = leave.endDate?.toDisplayDate() ?: leave.dateTo
     return if (to == null || to == from) from else stringResource(Res.string.leave_date_range, from, to)
 }
 

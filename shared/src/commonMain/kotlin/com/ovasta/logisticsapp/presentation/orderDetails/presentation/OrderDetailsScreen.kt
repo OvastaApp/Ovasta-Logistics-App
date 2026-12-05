@@ -29,7 +29,7 @@ import com.ovasta.logisticsapp.shared.resources.ic_edit_task
 import com.ovasta.logisticsapp.shared.resources.ic_image
 import com.ovasta.logisticsapp.shared.resources.ic_navigation
 import com.ovasta.logisticsapp.shared.resources.ic_profile
-import com.ovasta.logisticsapp.shared.resources.item_total_price
+import com.ovasta.logisticsapp.shared.resources.item_total
 import com.ovasta.logisticsapp.shared.resources.mark_picked
 import com.ovasta.logisticsapp.shared.resources.no_address
 import com.ovasta.logisticsapp.shared.resources.no_products_available
@@ -884,92 +884,96 @@ private fun ProductCard(
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(horizontal = 10.sdp)
+                    .padding(start = 10.sdp)
             ) {
-                Text(
-                    text = product.name.orDefault(stringResource(Res.string.unknown_product)),
-                    style = smMedium.copy(color = Gray800),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(modifier = Modifier.height(4.sdp))
-                // Unit price on its own line.
-                Text(
-                    text = stringResource(
-                        Res.string.price_currency,
-                        formatPrice(product.itemPrice ?: 0.0)
-                    ),
-                    style = xsMedium.copy(color = Gray600)
-                )
-                Spacer(modifier = Modifier.height(4.sdp))
-                // Quantity highlighted on its own line for visibility.
-                Text(
-                    text = stringResource(Res.string.required_qty, requiredQuantity.formatDecimal()),
-                    style = smMedium.copy(color = Gray800)
-                )
-            }
-
-            // Edit / delete affordances, with the picked-status badge stacked beneath them.
-            Column(horizontalAlignment = Alignment.End) {
-                if (showEditActions) Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onClick,
-                        modifier = Modifier.size(32.sdp)
+                Row(verticalAlignment = Alignment.Top) {
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(end = 10.sdp)
                     ) {
-                        Icon(
-                            painter = painterResource(Res.drawable.ic_edit_task),
-                            contentDescription = stringResource(Res.string.edit_product),
-                            tint = Primary,
-                            modifier = Modifier.size(18.sdp)
+                        Text(
+                            text = product.name.orDefault(stringResource(Res.string.unknown_product)),
+                            style = smMedium.copy(color = Gray800),
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(modifier = Modifier.height(4.sdp))
+                        // Unit price on its own line.
+                        Text(
+                            text = stringResource(
+                                Res.string.price_currency,
+                                formatPrice(product.itemPrice ?: 0.0)
+                            ),
+                            style = xsMedium.copy(color = Gray600)
                         )
                     }
-                    Spacer(modifier = Modifier.width(4.sdp))
-                    IconButton(
-                        onClick = onDeleteClick,
-                        modifier = Modifier.size(32.sdp)
-                    ) {
-                        Icon(
-                            painter = painterResource(Res.drawable.ic_delete),
-                            contentDescription = stringResource(Res.string.delete_product),
-                            tint = Error500,
-                            modifier = Modifier.size(18.sdp)
-                        )
+
+                    // Edit / delete affordances, with the picked-status badge stacked beneath them.
+                    Column(horizontalAlignment = Alignment.End) {
+                        if (showEditActions) Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = onClick,
+                                modifier = Modifier.size(32.sdp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(Res.drawable.ic_edit_task),
+                                    contentDescription = stringResource(Res.string.edit_product),
+                                    tint = Primary,
+                                    modifier = Modifier.size(18.sdp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(4.sdp))
+                            IconButton(
+                                onClick = onDeleteClick,
+                                modifier = Modifier.size(32.sdp)
+                            ) {
+                                Icon(
+                                    painter = painterResource(Res.drawable.ic_delete),
+                                    contentDescription = stringResource(Res.string.delete_product),
+                                    tint = Error500,
+                                    modifier = Modifier.size(18.sdp)
+                                )
+                            }
+                        }
+                        if (foundQuantity != null) {
+                            Spacer(modifier = Modifier.height(4.sdp))
+                            PickedStatusBadge(
+                                requiredQuantity = requiredQuantity,
+                                foundQuantity = foundQuantity
+                            )
+                        }
                     }
                 }
-                if (foundQuantity != null) {
-                    Spacer(modifier = Modifier.height(4.sdp))
-                    PickedStatusBadge(
-                        requiredQuantity = requiredQuantity,
-                        foundQuantity = foundQuantity
+
+                Spacer(modifier = Modifier.height(4.sdp))
+                // Quantity at the start and the line's total at the card's end, on one line
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = stringResource(Res.string.required_qty, requiredQuantity.formatDecimal()),
+                        style = smMedium.copy(color = Gray800),
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(modifier = Modifier.width(8.sdp))
+                    Text(
+                        text = stringResource(
+                            Res.string.item_total,
+                            stringResource(Res.string.price_currency, formatPrice(lineTotal))
+                        ),
+                        style = smSemiBold.copy(color = Primary)
                     )
                 }
             }
         }
 
-        HorizontalDivider(
-            modifier = Modifier.padding(vertical = 8.sdp),
-            thickness = 1.sdp,
-            color = Gray200
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Column {
-                Text(
-                    text = stringResource(Res.string.item_total_price),
-                    style = xsMedium.copy(color = Gray500)
-                )
-                Text(
-                    text = stringResource(Res.string.price_currency, formatPrice(lineTotal)),
-                    style = smMedium.copy(color = Gray800)
-                )
-            }
-
-            if (showPickAction) OutlinedButton(
+        if (showPickAction) {
+            Spacer(modifier = Modifier.height(8.sdp))
+            OutlinedButton(
                 onClick = onPickClick,
+                modifier = Modifier.align(Alignment.End),
                 shape = RoundedCornerShape(8.sdp),
                 contentPadding = PaddingValues(
                     horizontal = 12.sdp,

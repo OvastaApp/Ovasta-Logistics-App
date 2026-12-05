@@ -1,4 +1,6 @@
 import UIKit
+import AudioToolbox
+import os
 import FirebaseCore
 import FirebaseMessaging
 import UserNotifications
@@ -57,14 +59,35 @@ extension AppDelegate: MessagingDelegate {
 }
 
 extension AppDelegate: UNUserNotificationCenterDelegate {
-    // A push while the app is open still shows, with its sound
+    // A push while the app is open still shows, with its sound. A violation plays the violation
+    // chime here, whatever sound its payload names; every other push keeps its own sound.
     func userNotificationCenter(
         _ center: UNUserNotificationCenter,
         willPresent notification: UNNotification,
         withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
+        let type = notification.request.content.userInfo["type"] as? String
+        if type == Self.violationType, let soundId = Self.violationSoundId {
+            // Like a notification sound: plays with the ringer on, only vibrates on silent
+            AudioServicesPlayAlertSound(soundId)
+            Self.logPush("shown, app open", notification, note: "the app played violation_alert.caf")
+            completionHandler([.banner, .list])
+            return
+        }
+        Self.logPush("shown, app open", notification, note: "iOS plays aps.sound")
         completionHandler([.banner, .list, .sound])
     }
+
+    private static let violationType = "violation"
+
+    // violation_alert.caf in the app bundle, loaded once. In the background the push's
+    // aps.sound ("violation_alert.caf", set by the backend) plays it instead.
+    private static let violationSoundId: SystemSoundID? = {
+        guard let url = Bundle.main.url(forResource: "violation_alert", withExtension: "caf") else { return nil }
+        var soundId: SystemSoundID = 0
+        let status = AudioServicesCreateSystemSoundID(url as CFURL, &soundId)
+        return status == kAudioServicesNoError ? soundId : nil
+    }()
 
     // A tap: the push's data says which screen to open (see PendingDeepLink)
     func userNotificationCenter(
@@ -72,12 +95,37 @@ extension AppDelegate: UNUserNotificationCenterDelegate {
         didReceive response: UNNotificationResponse,
         withCompletionHandler completionHandler: @escaping () -> Void
     ) {
+        // With the app closed nothing runs when a push arrives, so its payload is logged on the tap
+        Self.logPush("tapped", response.notification, note: "if it arrived with the app closed or in the background, iOS played aps.sound")
         let data = response.notification.request.content.userInfo
         IosPush.shared.onNotificationTapped(
             type: data["type"] as? String,
             orderId: Self.stringValue(data["order_id"])
         )
         completionHandler()
+    }
+
+    private static let pushLogger = Logger(subsystem: "com.ovasta.logisticsapp", category: "PushLog")
+
+    // Console lines (category PushLog, in Xcode or Console.app) to check what the backend sends
+    // and which sound plays. aps.sound is a file name from the app bundle, "default" for the
+    // phone's own sound, or absent for silence; a name the bundle lacks plays the default.
+    private static func logPush(_ event: String, _ notification: UNNotification, note: String) {
+        let userInfo = notification.request.content.userInfo
+        let aps = userInfo["aps"] as? [String: Any]
+        // A string, or a dictionary with "name" for critical alerts
+        let sound = aps?["sound"] as? String ?? (aps?["sound"] as? [String: Any])?["name"] as? String
+        let soundCheck: String
+        switch sound {
+        case nil: soundCheck = "none (silent)"
+        case "default": soundCheck = "default (the phone's default sound)"
+        case let name?:
+            soundCheck = Bundle.main.path(forResource: name, ofType: nil) != nil
+                ? "\(name) (in the app)"
+                : "\(name) (MISSING from the app: the phone's default sound plays)"
+        }
+        let fields = userInfo.map { "\($0.key) = \($0.value)" }.sorted().joined(separator: "\n  ")
+        pushLogger.notice("\(event, privacy: .public): aps.sound = \(soundCheck, privacy: .public); \(note, privacy: .public)\n  \(fields, privacy: .public)")
     }
 
     // FCM data values are strings, but a number is accepted too

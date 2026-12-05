@@ -21,6 +21,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -38,6 +41,49 @@ import com.ovasta.logisticsapp.base.ext.sdp
 
 // Material 1's button padding, which keeps the two buttons' labels from wrapping
 private val DialogButtonPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp)
+
+/**
+ * The dialog's buttons side by side in equal widths while every label fits on one line there,
+ * else stacked at full width with the last (primary) one on top, so a long label like
+ * "عرض المخالفات" never wraps on a small screen.
+ */
+@Composable
+private fun DialogButtons(spacing: Dp, content: @Composable () -> Unit) {
+    Layout(content = content, modifier = Modifier.fillMaxWidth()) { measurables, constraints ->
+        val width = constraints.maxWidth
+        if (measurables.isEmpty()) return@Layout layout(width, 0) {}
+        val gap = spacing.roundToPx()
+        val count = measurables.size
+        val sideBySideWidth = (width - gap * (count - 1)) / count
+        val fitsSideBySide = measurables.all { it.maxIntrinsicWidth(Constraints.Infinity) <= sideBySideWidth }
+
+        if (fitsSideBySide) {
+            val placeables = measurables.map {
+                it.measure(constraints.copy(minWidth = sideBySideWidth, maxWidth = sideBySideWidth, minHeight = 0))
+            }
+            val height = placeables.maxOf { it.height }
+            layout(width, height) {
+                var x = 0
+                placeables.forEach {
+                    it.placeRelative(x, (height - it.height) / 2)
+                    x += it.width + gap
+                }
+            }
+        } else {
+            val placeables = measurables
+                .map { it.measure(constraints.copy(minWidth = width, maxWidth = width, minHeight = 0)) }
+                .reversed()
+            val height = placeables.sumOf { it.height } + gap * (count - 1)
+            layout(width, height) {
+                var y = 0
+                placeables.forEach {
+                    it.placeRelative(0, y)
+                    y += it.height + gap
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun BaseDialog(
@@ -98,17 +144,9 @@ fun BaseDialog(
                     Spacer(modifier = Modifier.height(12.sdp))
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-
+                DialogButtons(spacing = 8.sdp) {
                     secondaryButtonText?.let {
-
                         OutlinedButton(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 4.sdp),
                             onClick = { onSecondaryClick?.invoke() },
                             shape = RoundedCornerShape(8.sdp),
                             border = BorderStroke(
@@ -119,27 +157,14 @@ fun BaseDialog(
                         ) {
                             Text(
                                 text = it,
-                                style = xsMedium.copy(color = Primary)
+                                style = xsMedium.copy(color = Primary),
+                                textAlign = TextAlign.Center
                             )
                         }
-
-                        /*TextButton(
-                            onClick = {
-                            onSecondaryClick?.invoke() ?: onDismiss()
-                        }
-                        ) {
-                            Text(
-                                text = it,
-                                style = mdMedium.copy(color = Primary500)
-                            )
-                        }*/
                     }
 
                     primaryButtonText?.let {
-
                         Button(
-                            modifier = Modifier
-                                .weight(1f),
                             onClick = {
                                 onPrimaryClick?.invoke()
                             },
@@ -151,10 +176,10 @@ fun BaseDialog(
                         ) {
                             Text(
                                 text = it,
-                                style = xsMedium.copy(color = Base_white)
+                                style = xsMedium.copy(color = Base_white),
+                                textAlign = TextAlign.Center
                             )
                         }
-
                     }
                 }
             }

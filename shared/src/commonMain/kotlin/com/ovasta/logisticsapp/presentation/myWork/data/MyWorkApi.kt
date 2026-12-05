@@ -10,10 +10,14 @@ import io.ktor.client.HttpClient
 import io.ktor.client.call.body
 import io.ktor.client.request.get
 import io.ktor.client.request.parameter
+import io.ktor.client.request.post
 import kotlinx.serialization.json.JsonElement
 
-/** The internal courier's tier and violations. */
+/** The internal courier's tier, violations and heartbeat. */
 class MyWorkApi(private val client: HttpClient) {
+
+    /** Tells the backend the app is alive; no body. */
+    suspend fun sendHeartbeat(): ApiResponse<JsonElement> = client.post("heartbeat").body()
 
     suspend fun getTier(): ApiResponse<CourierTier?> = client.get("tier").body()
 
@@ -29,6 +33,8 @@ class MyWorkApi(private val client: HttpClient) {
 }
 
 interface IMyWorkRepository {
+    suspend fun sendHeartbeat()
+
     suspend fun getTier(): CourierTier
 
     suspend fun getViolations(page: Int): PaginatedData<Violation>
@@ -37,6 +43,10 @@ interface IMyWorkRepository {
 }
 
 class MyWorkRepository(private val api: MyWorkApi) : IMyWorkRepository {
+
+    override suspend fun sendHeartbeat() {
+        api.sendHeartbeat()
+    }
 
     override suspend fun getTier(): CourierTier = api.getTier().data ?: CourierTier()
 

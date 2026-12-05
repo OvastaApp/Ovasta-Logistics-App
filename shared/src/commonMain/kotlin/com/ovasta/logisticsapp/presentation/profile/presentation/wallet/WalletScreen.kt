@@ -1,9 +1,22 @@
 package com.ovasta.logisticsapp.presentation.profile.presentation.wallet
 
+import com.ovasta.logisticsapp.base.ext.ssp
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Color
+import com.ovasta.logisticsapp.base.Gray600
+import com.ovasta.logisticsapp.presentation.profile.presentation.components.WalletRequestCard
+import com.ovasta.logisticsapp.presentation.profile.data.model.WithdrawalRequest
+import com.ovasta.logisticsapp.shared.resources.wallet_withdrawal_requests
+import com.ovasta.logisticsapp.shared.resources.withdrawals_placeholder
 import com.ovasta.logisticsapp.shared.resources.Res
-import com.ovasta.logisticsapp.shared.resources.earnings_available
-import com.ovasta.logisticsapp.shared.resources.earnings_today
-import com.ovasta.logisticsapp.shared.resources.earnings_today_hint
 import com.ovasta.logisticsapp.shared.resources.ic_add
 import com.ovasta.logisticsapp.shared.resources.ic_minus
 import com.ovasta.logisticsapp.shared.resources.ic_price
@@ -19,9 +32,6 @@ import com.ovasta.logisticsapp.shared.resources.wallet_credit
 import com.ovasta.logisticsapp.shared.resources.wallet_debit
 import com.ovasta.logisticsapp.shared.resources.wallet_placeholder
 import com.ovasta.logisticsapp.shared.resources.wallet_transactions
-import com.ovasta.logisticsapp.shared.resources.withdraw
-import com.ovasta.logisticsapp.shared.resources.withdraw_disabled_suspended
-import com.ovasta.logisticsapp.shared.resources.withdraw_nothing_available
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -77,14 +87,14 @@ import com.ovasta.logisticsapp.base.components.sharedComposable.LocalNavigator
 import com.ovasta.logisticsapp.base.components.sharedComposable.formatAmount
 import com.ovasta.logisticsapp.base.components.sharedComposable.walletCardSurface
 import com.ovasta.logisticsapp.base.smMedium
-import com.ovasta.logisticsapp.base.smNormal
+import com.ovasta.logisticsapp.base.lgSemiBold
 import com.ovasta.logisticsapp.base.smSemiBold
-import com.ovasta.logisticsapp.base.xlSemiBold
 import com.ovasta.logisticsapp.base.xsMedium
 import com.ovasta.logisticsapp.presentation.home.presentation.components.WalletWarningCard
 import com.ovasta.logisticsapp.presentation.myWork.presentation.components.SuspensionBanner
 import com.ovasta.logisticsapp.presentation.profile.data.model.WalletTransaction
-import com.ovasta.logisticsapp.presentation.profile.presentation.components.WithdrawBottomSheet
+import com.ovasta.logisticsapp.presentation.profile.presentation.components.AvailableBalanceCard
+import com.ovasta.logisticsapp.presentation.profile.presentation.components.WithdrawSheetHost
 import com.ovasta.logisticsapp.base.ext.sdp
 
 @Composable
@@ -103,21 +113,11 @@ fun WalletScreen(viewModel: WalletViewModel) {
             onBackClick = { navigator.pop() },
             onRefresh = viewModel::loadWallet,
             onLoadMore = viewModel::loadNextPage,
-            onWithdrawClick = viewModel::openWithdraw
+            onWithdrawClick = viewModel.withdrawFlow::open,
+            onTabSelected = viewModel::selectTab
         )
 
-        viewState.withdraw?.let { form ->
-            WithdrawBottomSheet(
-                form = form,
-                availableBalance = viewState.availableBalance,
-                onAmountChange = viewModel::onWithdrawAmountChange,
-                onWithdrawAll = viewModel::withdrawAll,
-                onContinue = viewModel::reviewWithdraw,
-                onEdit = viewModel::editWithdraw,
-                onConfirm = viewModel::confirmWithdraw,
-                onDismiss = viewModel::closeWithdraw
-            )
-        }
+        WithdrawSheetHost(flow = viewModel.withdrawFlow, availableBalance = viewState.availableBalance)
     }
 }
 
@@ -128,13 +128,15 @@ fun WalletContent(
     onBackClick: () -> Unit,
     onRefresh: () -> Unit,
     onLoadMore: () -> Unit,
-    onWithdrawClick: () -> Unit = {}
+    onWithdrawClick: () -> Unit = {},
+    onTabSelected: (WalletTab) -> Unit = {}
 ) {
     val listState = rememberLazyListState()
+    val showsRequests = viewState.isInternal && viewState.selectedTab == WalletTab.Requests
     LoadMoreEffect(
         listState = listState,
-        itemCount = viewState.transactions?.size ?: 0,
-        hasNextPage = viewState.hasNextPage,
+        itemCount = if (showsRequests) viewState.withdrawals?.size ?: 0 else viewState.transactions?.size ?: 0,
+        hasNextPage = if (showsRequests) viewState.withdrawalsHasNextPage else viewState.hasNextPage,
         onLoadMore = onLoadMore
     )
 
@@ -148,7 +150,7 @@ fun WalletContent(
         }
     ) { padding ->
         PullToRefreshBox(
-            isRefreshing = viewState.isLoading,
+            isRefreshing = viewState.isRefreshing,
             onRefresh = onRefresh,
             modifier = Modifier
                 .fillMaxSize()
@@ -171,9 +173,16 @@ fun WalletContent(
                         item(key = "available") {
                             AvailableBalanceCard(
                                 availableBalance = viewState.availableBalance,
-                                todayEarnings = viewState.todayEarnings,
                                 isSuspended = viewState.isSuspended,
                                 onWithdrawClick = onWithdrawClick
+                            )
+                        }
+                        item(key = "tabs") {
+                            WalletTabs(
+                                selected = viewState.selectedTab,
+                                transactionsCount = viewState.totalCount,
+                                requestsCount = viewState.withdrawalsTotalCount,
+                                onSelect = onTabSelected
                             )
                         }
                     } else {
@@ -182,25 +191,19 @@ fun WalletContent(
                         viewState.walletWarning?.let { warning ->
                             item(key = "wallet_warning") { WalletWarningCard(message = warning) }
                         }
-                    }
 
-                    item(key = "transactions_header") {
-                        ListSectionHeader(
-                            title = stringResource(Res.string.wallet_transactions),
-                            count = viewState.totalCount
-                        )
-                    }
-
-                    if (transactions.isEmpty()) {
-                        item(key = "empty") {
-                            EmptyListMessage(message = stringResource(Res.string.wallet_placeholder))
+                        item(key = "transactions_header") {
+                            ListSectionHeader(
+                                title = stringResource(Res.string.wallet_transactions),
+                                count = viewState.totalCount
+                            )
                         }
+                    }
+
+                    if (showsRequests) {
+                        withdrawalItems(viewState)
                     } else {
-                        items(transactions) { transaction -> TransactionItem(transaction) }
-
-                        if (viewState.isLoadingMore) {
-                            item(key = "loading_more") { LoadingMoreIndicator() }
-                        }
+                        transactionItems(transactions, isLoadingMore = viewState.isLoadingMore)
                     }
                 }
             }
@@ -208,109 +211,120 @@ fun WalletContent(
     }
 }
 
-@Composable
-private fun BalanceCard(balance: Double) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.sdp))
-            .background(Primary)
-            .padding(16.sdp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Icon(
-            painter = painterResource(Res.drawable.ic_price),
-            contentDescription = null,
-            tint = Base_white,
-            modifier = Modifier.size(28.sdp)
-        )
-        Spacer(modifier = Modifier.height(8.sdp))
-        Text(
-            text = stringResource(Res.string.wallet_balance),
-            style = smNormal.copy(color = Base_white.copy(alpha = 0.85f))
-        )
-        Spacer(modifier = Modifier.height(4.sdp))
-        Text(
-            text = stringResource(Res.string.price_currency, formatAmount(balance)),
-            style = xlSemiBold.copy(color = Base_white)
-        )
+private fun LazyListScope.transactionItems(transactions: List<WalletTransaction>, isLoadingMore: Boolean) {
+    if (transactions.isEmpty()) {
+        item(key = "empty") {
+            EmptyListMessage(message = stringResource(Res.string.wallet_placeholder))
+        }
+    } else {
+        items(transactions) { transaction -> TransactionItem(transaction) }
+
+        if (isLoadingMore) {
+            item(key = "loading_more") { LoadingMoreIndicator() }
+        }
     }
 }
 
-/**
- * An internal courier's withdrawable balance, today's earnings (available after midnight) and the
- * Withdraw button, which says why when it can't be used.
- */
+private fun LazyListScope.withdrawalItems(viewState: WalletViewState) {
+    val withdrawals = viewState.withdrawals
+    when {
+        // Not loaded yet: the refresh indicator shows meanwhile
+        withdrawals == null -> Unit
+        withdrawals.isEmpty() -> item(key = "withdrawals_empty") {
+            EmptyListMessage(message = stringResource(Res.string.withdrawals_placeholder))
+        }
+        else -> {
+            items(withdrawals) { request -> WalletRequestCard(request) }
+
+            if (viewState.isLoadingMoreWithdrawals) {
+                item(key = "withdrawals_loading_more") { LoadingMoreIndicator() }
+            }
+        }
+    }
+}
+
+/** Switches an internal courier's list between transactions and withdrawal requests. */
 @Composable
-private fun AvailableBalanceCard(
-    availableBalance: Double,
-    todayEarnings: Double?,
-    isSuspended: Boolean,
-    onWithdrawClick: () -> Unit
+private fun WalletTabs(
+    selected: WalletTab,
+    transactionsCount: Int,
+    requestsCount: Int,
+    onSelect: (WalletTab) -> Unit,
 ) {
-    val canWithdraw = !isSuspended && availableBalance > 0.0
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            // Both tabs as tall as the taller one when a label wraps
+            .height(IntrinsicSize.Min)
+            .clip(RoundedCornerShape(10.sdp))
+            .background(Base_white)
+            .padding(4.sdp)
+            .selectableGroup()
+    ) {
+        WalletTab.entries.forEach { tab ->
+            val isSelected = tab == selected
+            val (labelRes, count) = when (tab) {
+                WalletTab.Transactions -> Res.string.wallet_transactions to transactionsCount
+                WalletTab.Requests -> Res.string.wallet_withdrawal_requests to requestsCount
+            }
+            val label = stringResource(labelRes)
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(8.sdp))
+                    .background(if (isSelected) Primary else Color.Transparent)
+                    .selectable(selected = isSelected, role = Role.Tab, onClick = { onSelect(tab) })
+                    .padding(horizontal = 6.sdp, vertical = 8.sdp),
+                contentAlignment = Alignment.Center
+            ) {
+                // On a narrow screen or with a large font the label wraps rather than being cut
+                Text(
+                    text = if (count > 0) "$label ($count)" else label,
+                    style = smSemiBold.copy(color = if (isSelected) Base_white else Gray600),
+                    textAlign = TextAlign.Center,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun BalanceCard(balance: Double) {
+    // Same compact look as the earnings card on My Work
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.sdp))
             .background(Primary)
-            .padding(16.sdp),
-        horizontalAlignment = Alignment.CenterHorizontally
+            .padding(horizontal = 14.sdp, vertical = 12.sdp)
     ) {
-        Text(
-            text = stringResource(Res.string.earnings_available),
-            style = smNormal.copy(color = Base_white.copy(alpha = 0.85f))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painter = painterResource(Res.drawable.ic_price),
+                contentDescription = null,
+                tint = Base_white,
+                modifier = Modifier.size(16.sdp)
+            )
+            Spacer(modifier = Modifier.width(6.sdp))
+            Text(
+                text = stringResource(Res.string.wallet_balance),
+                style = xsMedium.copy(color = Base_white.copy(alpha = 0.85f)),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(modifier = Modifier.height(2.sdp))
+        // A long amount or a large system font shrinks it rather than cutting it off
+        val amountStyle = lgSemiBold.copy(color = Base_white)
+        BasicText(
+            text = stringResource(Res.string.price_currency, formatAmount(balance)),
+            style = amountStyle,
+            maxLines = 1,
+            autoSize = TextAutoSize.StepBased(minFontSize = 11.ssp, maxFontSize = amountStyle.fontSize)
         )
-        Spacer(modifier = Modifier.height(4.sdp))
-        Text(
-            text = stringResource(Res.string.price_currency, formatAmount(availableBalance)),
-            style = xlSemiBold.copy(color = Base_white)
-        )
-
-        todayEarnings?.let { today ->
-            Spacer(modifier = Modifier.height(10.sdp))
-            Text(
-                text = stringResource(
-                    Res.string.earnings_today,
-                    stringResource(Res.string.price_currency, formatAmount(today))
-                ),
-                style = smMedium.copy(color = Base_white)
-            )
-            Text(
-                text = stringResource(Res.string.earnings_today_hint),
-                style = xsMedium.copy(color = Base_white.copy(alpha = 0.8f))
-            )
-        }
-
-        Spacer(modifier = Modifier.height(14.sdp))
-        Button(
-            onClick = onWithdrawClick,
-            enabled = canWithdraw,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(8.sdp),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Base_white,
-                contentColor = Primary,
-                disabledContainerColor = Base_white.copy(alpha = 0.35f),
-                disabledContentColor = Base_white
-            )
-        ) {
-            Text(
-                text = stringResource(Res.string.withdraw),
-                style = smSemiBold.copy(color = if (canWithdraw) Primary else Base_white)
-            )
-        }
-
-        if (!canWithdraw) {
-            Spacer(modifier = Modifier.height(6.sdp))
-            Text(
-                text = stringResource(
-                    if (isSuspended) Res.string.withdraw_disabled_suspended
-                    else Res.string.withdraw_nothing_available
-                ),
-                style = xsMedium.copy(color = Base_white.copy(alpha = 0.9f))
-            )
-        }
     }
 }
 
@@ -420,12 +434,39 @@ fun InternalWalletContentPreview() {
         viewState = WalletViewState(
             isInternal = true,
             availableBalance = 142.5,
-            todayEarnings = 18.2,
             totalCount = 3,
             transactions = listOf(
                 WalletTransaction(id = 901, type = "earning", amount = 12.0, deliveryOrderId = 5521, createdAt = "2026-11-29T10:12:00.000000Z"),
                 WalletTransaction(id = 900, type = "earning_reversal", amount = -9.0, deliveryOrderId = 5490, createdAt = "2026-11-29T09:00:00.000000Z"),
                 WalletTransaction(id = 898, type = "withdrawal", amount = -50.0, createdAt = "2026-11-28T18:40:00.000000Z"),
+            )
+        ),
+        onBackClick = {},
+        onRefresh = {},
+        onLoadMore = {}
+    )
+}
+
+@Preview(showSystemUi = true, showBackground = true, locale = "ar")
+@Composable
+fun InternalWalletRequestsPreview() {
+    WalletContent(
+        viewState = WalletViewState(
+            isInternal = true,
+            availableBalance = 142.5,
+            transactions = emptyList(),
+            selectedTab = WalletTab.Requests,
+            withdrawalsTotalCount = 3,
+            withdrawals = listOf(
+                WithdrawalRequest(id = 57, amount = 300.0, status = 1, createdAt = "2026-12-06T14:22:10.000000Z"),
+                WithdrawalRequest(
+                    id = 52, amount = 500.0, adjustedAmount = 450.0, adjustmentReason = "تم خصم رسوم إدارية",
+                    status = 2, processedAt = "2026-12-04T09:10:00.000000Z", createdAt = "2026-12-03T18:05:44.000000Z"
+                ),
+                WithdrawalRequest(
+                    id = 48, amount = 200.0, status = 3, rejectionReason = "الرصيد غير كافي",
+                    processedAt = "2026-12-01T11:00:00.000000Z", createdAt = "2026-11-30T20:15:32.000000Z"
+                ),
             )
         ),
         onBackClick = {},

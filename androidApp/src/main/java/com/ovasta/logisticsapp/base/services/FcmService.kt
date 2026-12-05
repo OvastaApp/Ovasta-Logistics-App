@@ -36,6 +36,12 @@ class FcmService : FirebaseMessagingService() {
         }
     }
 
+    // Runs for every push, also while the app is closed; only logs, then FCM goes on as usual
+    override fun handleIntent(intent: Intent) {
+        runCatching { PushLog.received(this, intent) }
+        super.handleIntent(intent)
+    }
+
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
         showNotification(message)
@@ -57,9 +63,16 @@ class FcmService : FirebaseMessagingService() {
             this, notificationId, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
+        // A violation gets the violation sound; every other push keeps the new-order sound.
         // On API 26+ the channel decides the sound; setSound only applies below that
-        val soundUri = Uri.parse("android.resource://${packageName}/${R.raw.new_order_alert}")
-        val builder = NotificationCompat.Builder(this, LogisticsApp.DELIVERY_TASK_CHANNEL)
+        val isViolation = message.data["type"] == TYPE_VIOLATION
+        val channelId = if (isViolation) LogisticsApp.VIOLATION_CHANNEL else LogisticsApp.DELIVERY_TASK_CHANNEL
+        val soundUri = if (isViolation) {
+            LogisticsApp.violationSoundUri(this)
+        } else {
+            Uri.parse("android.resource://${packageName}/${R.raw.new_order_alert}")
+        }
+        val builder = NotificationCompat.Builder(this, channelId)
             .setSmallIcon(R.drawable.logo)
             .setContentTitle(title)
             .setContentText(body)
@@ -70,5 +83,10 @@ class FcmService : FirebaseMessagingService() {
 
         val notificationManager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
         notificationManager.notify(notificationId, builder.build())
+        PushLog.shown(this, message.data["type"], channelId)
+    }
+
+    private companion object {
+        const val TYPE_VIOLATION = "violation"
     }
 }

@@ -22,10 +22,14 @@ private val DISPLAY_DATE_FORMAT = LocalDate.Format {
     day(); char('/'); monthNumber(); char('/'); year()
 }
 
-// 02:05 PM
-private val DISPLAY_TIME_FORMAT = LocalTime.Format {
-    amPmHour(); char(':'); minute(); char(' '); amPmMarker("AM", "PM")
+// 02:05 PM, or 02:05 م with Arabic markers
+private fun displayTimeFormat(am: String, pm: String) = LocalTime.Format {
+    amPmHour(); char(':'); minute(); char(' '); amPmMarker(am, pm)
 }
+
+// Lets the time take its marker's direction inside the surrounding text: "PM" stays after the
+// time in Arabic text, and "م" comes after it when read right to left
+private fun String.isolated(): String = "⁨$this⁩"
 
 /** Today's date in the device's time zone. */
 @OptIn(ExperimentalTime::class)
@@ -38,8 +42,9 @@ fun todayInCairo(): LocalDate = Clock.System.todayIn(SERVER_TIME_ZONE)
 /** "31/10/2026". */
 fun LocalDate.toDisplayDate(): String = format(DISPLAY_DATE_FORMAT)
 
-/** "03:30 PM", kept left-to-right so "PM" stays after the time inside Arabic text. */
-fun LocalTime.toDisplayTime(): String = "⁦${format(DISPLAY_TIME_FORMAT)}⁩"
+/** "03:30 PM", or "03:30 م" when given the Arabic [am] / [pm] markers. */
+fun LocalTime.toDisplayTime(am: String = "AM", pm: String = "PM"): String =
+    format(displayTimeFormat(am, pm)).isolated()
 
 /** The date and time in Cairo at [millis] since the epoch. */
 @OptIn(ExperimentalTime::class)
@@ -56,6 +61,22 @@ fun LocalDateTime.cairoEpochMillis(): Long = toInstant(SERVER_TIME_ZONE).toEpoch
  */
 fun String.toDisplayDay(): String =
     runCatching { LocalDate.parse(trim()).toDisplayDate() }.getOrElse { toDisplayDate() }
+
+/**
+ * A server calendar day, such as a leave's "date_from", or null if it can't be read. Sent either
+ * as "2026-12-15", or as that day's midnight in the server's own time zone, e.g.
+ * "2026-12-14T20:00:00.000000Z" from a server at UTC+4. That midnight is always within 12 hours
+ * of the day's UTC midnight, so it's rounded to the nearest UTC day: reading it in the device's
+ * time zone instead could land on the day before.
+ */
+@OptIn(ExperimentalTime::class)
+fun String.toServerDayOrNull(): LocalDate? =
+    runCatching { LocalDate.parse(trim()) }.getOrNull()
+        ?: toEpochMillisOrNull()?.let { millis ->
+            Instant.fromEpochMilliseconds(millis + HALF_DAY_MILLIS).toLocalDateTime(TimeZone.UTC).date
+        }
+
+private const val HALF_DAY_MILLIS = 12 * 60 * 60 * 1000L
 
 /**
  * Parses a server date string into epoch millis, or null if it can't be read.
@@ -84,10 +105,11 @@ fun String.toEpochMillisOrNull(): Long? {
 fun String.toDisplayDate(): String = toDeviceDateTime()?.date?.format(DISPLAY_DATE_FORMAT) ?: this
 
 /**
- * Formats a server date's time as "02:05 PM" in the device's time zone, or null if it can't be
- * read. Kept left-to-right so "PM" stays after the time inside Arabic text.
+ * Formats a server date's time as "02:05 PM" (or "02:05 م" given the Arabic [am] / [pm] markers)
+ * in the device's time zone, or null if it can't be read.
  */
-fun String.toDisplayTime(): String? = toDeviceDateTime()?.time?.format(DISPLAY_TIME_FORMAT)?.let { "⁦$it⁩" }
+fun String.toDisplayTime(am: String = "AM", pm: String = "PM"): String? =
+    toDeviceDateTime()?.time?.toDisplayTime(am, pm)
 
 @OptIn(ExperimentalTime::class)
 private fun String.toDeviceDateTime(): LocalDateTime? = toEpochMillisOrNull()?.let {

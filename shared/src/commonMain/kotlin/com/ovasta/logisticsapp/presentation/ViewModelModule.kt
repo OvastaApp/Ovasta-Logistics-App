@@ -22,7 +22,8 @@ import org.koin.dsl.module
  * remoteModule).
  */
 val viewModelModule = module {
-    viewModel { SplashViewModel(get()) }
+    // The Logger is only bound in debug builds, so release ones never log the FCM token
+    viewModel { SplashViewModel(get(), get(), getOrNull()) }
     viewModel { LoginViewModel(get(), get(), get()) }
     viewModel { HomeViewModel(get(), get(), get(), get(), get(), get()) }
     viewModel { AvailableTasksViewModel(get(), get()) }

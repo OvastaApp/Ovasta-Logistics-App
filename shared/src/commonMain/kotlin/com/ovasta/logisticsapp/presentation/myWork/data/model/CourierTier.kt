@@ -3,7 +3,12 @@ package com.ovasta.logisticsapp.presentation.myWork.data.model
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
-/** Response of `tier`: the internal courier's pay level and what the next one needs. */
+/**
+ * Response of `tier`: the internal courier's pay level and what the next one needs.
+ *
+ * Level 1 is the best (highest rate) and [WORST_TIER_LEVEL] the worst: a promotion lowers the
+ * number, a violation raises it. Every courier starts at level 2.
+ */
 @Serializable
 data class CourierTier(
     @SerialName("tier_level") val level: Int? = null,
@@ -15,10 +20,14 @@ data class CourierTier(
     // Null at the top level
     @SerialName("progress_to_next_tier") val progress: TierProgress? = null,
 ) {
-    val isTopLevel: Boolean get() = progress == null
+    val isTopLevel: Boolean get() = progress == null || (level != null && level <= BEST_TIER_LEVEL)
+
+    /** The better level [progress] leads to, e.g. 2 from level 3; null at the top. */
+    val nextLevel: Int? get() = level?.takeIf { !isTopLevel }?.minus(1)
 
     companion object {
-        const val MAX_TIER_LEVEL = 5
+        const val BEST_TIER_LEVEL = 1
+        const val WORST_TIER_LEVEL = 5
     }
 }
 

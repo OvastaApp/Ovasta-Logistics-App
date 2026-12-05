@@ -62,11 +62,27 @@ class DateExtTest {
         try {
             TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
             assertEquals("18/10/2026", "2026-10-18T14:05:00Z".toDisplayDate())
-            assertEquals("⁦02:05 PM⁩", "2026-10-18T14:05:00Z".toDisplayTime())
-            assertEquals("⁦12:00 AM⁩", "2026-10-18T00:00:00Z".toDisplayTime())
+            assertEquals("\u206802:05 PM\u2069", "2026-10-18T14:05:00Z".toDisplayTime())
+            assertEquals("\u206812:00 AM\u2069", "2026-10-18T00:00:00Z".toDisplayTime())
+            assertEquals("\u206802:05 م\u2069", "2026-10-18T14:05:00Z".toDisplayTime("ص", "م"))
+            assertEquals("\u206809:30 ص\u2069", "2026-10-18T09:30:00Z".toDisplayTime("ص", "م"))
         } finally {
             TimeZone.setDefault(default)
         }
+    }
+
+    @Test
+    fun `reads a server day whatever the server's time zone`() {
+        val day = kotlinx.datetime.LocalDate(2026, 12, 15)
+        assertEquals(day, "2026-12-15".toServerDayOrNull())
+        // That day's midnight from servers at UTC+4, Cairo (UTC+2), UTC and UTC-5
+        assertEquals(day, "2026-12-14T20:00:00.000000Z".toServerDayOrNull())
+        assertEquals(day, "2026-12-14T22:00:00.000000Z".toServerDayOrNull())
+        assertEquals(day, "2026-12-15T00:00:00.000000Z".toServerDayOrNull())
+        assertEquals(day, "2026-12-15T05:00:00.000000Z".toServerDayOrNull())
+        // Without an offset it's Cairo's midnight
+        assertEquals(day, "2026-12-15 00:00:00".toServerDayOrNull())
+        assertNull("not a date".toServerDayOrNull())
     }
 
     @Test

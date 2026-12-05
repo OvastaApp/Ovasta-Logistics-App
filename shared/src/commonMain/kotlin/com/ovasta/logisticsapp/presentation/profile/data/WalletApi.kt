@@ -7,6 +7,7 @@ import com.ovasta.logisticsapp.data.remote.postJson
 import com.ovasta.logisticsapp.presentation.profile.data.model.TopUpRequest
 import com.ovasta.logisticsapp.presentation.profile.data.model.WalletSummary
 import com.ovasta.logisticsapp.presentation.profile.data.model.WalletTransaction
+import com.ovasta.logisticsapp.presentation.profile.data.model.WithdrawalRequest
 import com.ovasta.logisticsapp.presentation.profile.data.model.WithdrawRequest
 import io.ktor.client.HttpClient
 import io.ktor.client.call.body
@@ -25,6 +26,10 @@ class WalletApi(private val client: HttpClient) {
 
     suspend fun withdraw(request: WithdrawRequest): ApiResponse<JsonElement> =
         client.postJson("wallet/withdraw", request).body()
+
+    /** Returns one page of the courier's withdrawal requests, newest first. */
+    suspend fun getWithdrawals(page: Int): ApiResponse<PaginatedData<WithdrawalRequest>?> =
+        client.get("wallet/withdrawals") { parameter("page", page) }.body()
 
     /** Returns one page of the agent's top-up requests, newest first. */
     suspend fun getTopUpRequests(page: Int): ApiResponse<PaginatedData<TopUpRequest>?> =

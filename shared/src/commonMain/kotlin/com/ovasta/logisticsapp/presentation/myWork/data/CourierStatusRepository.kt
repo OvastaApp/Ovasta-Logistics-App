@@ -30,7 +30,8 @@ data class CourierStatus(
 
 /** A tier level different from the one the courier last saw. */
 data class TierChange(val from: Int, val to: Int) {
-    val isPromotion: Boolean get() = to > from
+    // Level 1 is the best, so moving up lowers the number
+    val isPromotion: Boolean get() = to < from
 }
 
 /**

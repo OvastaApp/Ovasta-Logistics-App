@@ -6,6 +6,7 @@ import com.ovasta.logisticsapp.presentation.profile.data.model.TopUpRequest
 import com.ovasta.logisticsapp.presentation.profile.data.model.WalletSummary
 import com.ovasta.logisticsapp.presentation.profile.data.model.WalletTransaction
 import com.ovasta.logisticsapp.presentation.profile.data.model.WithdrawRequest
+import com.ovasta.logisticsapp.presentation.profile.data.model.WithdrawalRequest
 
 class WalletRemoteDataSource(
     private val api: WalletApi,
@@ -26,4 +27,7 @@ class WalletRemoteDataSource(
     override suspend fun withdraw(amount: Double) {
         api.withdraw(WithdrawRequest(amount))
     }
+
+    override suspend fun getWithdrawals(page: Int): PaginatedData<WithdrawalRequest> =
+        api.getWithdrawals(page).data ?: PaginatedData()
 }
