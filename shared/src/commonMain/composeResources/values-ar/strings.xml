@@ -270,6 +270,7 @@
     <string name="cancel">إلغاء</string>
     <string name="order_minutes_with_you">%1$s دقيقة</string>
     <string name="item_total_price">إجمالي السعر</string>
+    <string name="item_total">الإجمالي: %1$s</string>
     <string name="view_order_details_title">عرض تفاصيل الطلب</string>
     <string name="view_order_details_message">هل تريد عرض تفاصيل طلب %1$s؟</string>
     <string name="edit">تعديل</string>
@@ -289,6 +290,8 @@
     <string name="wallet">المحفظة</string>
     <string name="charge_placeholder">لا توجد طلبات شحن حتى الآن</string>
     <string name="wallet_placeholder">لا توجد معاملات في المحفظة حتى الآن</string>
+    <string name="wallet_withdrawal_requests">طلبات السحب</string>
+    <string name="withdrawals_placeholder">لا توجد طلبات سحب حتى الآن</string>
     <string name="top_up_requests">طلبات الشحن</string>
     <string name="new_top_up">طلب شحن جديد</string>
     <string name="top_up_amount">المبلغ</string>
@@ -314,7 +317,7 @@
     <string name="suspension_message">عمليات السحب معطّلة. يرجى التواصل مع الدعم.</string>
     <string name="tier_title">مستواي</string>
     <string name="tier_level">المستوى %1$d</string>
-    <string name="tier_of_max">من %1$d مستويات</string>
+    <string name="tier_best_hint">المستوى %1$d هو الأعلى</string>
     <string name="tier_rate_hint">من رسوم كل توصيلة</string>
     <string name="tier_next_title">للوصول إلى المستوى %1$d</string>
     <string name="tier_clean_days">أيام بدون مخالفات</string>
@@ -328,8 +331,6 @@
     <string name="tier_down_title">انخفض مستواك إلى المستوى %1$d</string>
     <string name="tier_down_message">خفّضت مخالفة مؤكدة مستواك. يمكنك التظلم منها خلال 24 ساعة من تأكيدها.</string>
     <string name="earnings_available">المتاح للسحب</string>
-    <string name="earnings_today">أرباح اليوم: %1$s</string>
-    <string name="earnings_today_hint">تُضاف إلى رصيدك المتاح بعد منتصف الليل</string>
     <string name="earnings_open_wallet">السحب والمعاملات</string>
     <string name="violations">المخالفات</string>
     <string name="view_violations">عرض المخالفات</string>
@@ -368,7 +369,6 @@
     <string name="withdraw">سحب</string>
     <string name="withdraw_available">المتاح: %1$s</string>
     <string name="withdraw_amount">المبلغ</string>
-    <string name="withdraw_all">سحب الكل</string>
     <string name="withdraw_continue">متابعة</string>
     <string name="withdraw_confirm_title">سحب %1$s؟</string>
     <string name="withdraw_confirm_remaining">سيصبح رصيدك المتاح %1$s</string>
@@ -376,9 +376,7 @@
     <string name="withdraw_success">تمت عملية السحب</string>
     <string name="withdraw_error_empty">أدخل المبلغ</string>
     <string name="withdraw_error_minimum">الحد الأدنى %1$s</string>
-    <string name="withdraw_error_above">يمكنك سحب %1$s كحد أقصى</string>
     <string name="withdraw_disabled_suspended">السحب معطّل أثناء إيقاف حسابك</string>
-    <string name="withdraw_nothing_available">لا يوجد رصيد للسحب بعد. تصبح الأرباح متاحة في الليلة التالية للتوصيل.</string>
     <string name="transaction_earning">أرباح توصيل</string>
     <string name="transaction_earning_order">أرباح توصيل · طلب #%1$d</string>
     <string name="transaction_earning_reversal">استرداد أرباح (تم إرجاع الطلب أو إلغاؤه)</string>
@@ -427,7 +425,19 @@
     <string name="break_reason">السبب (اختياري)</string>
     <string name="break_start_in_past">اختر وقت بدء من الآن فصاعدًا</string>
     <string name="break_cover_hint">بعد موافقة المسؤول على الاستراحة، لن يُحتسب ابتعادك عن التطبيق خلالها كمخالفة.</string>
+    <string name="time_am">ص</string>
+    <string name="time_pm">م</string>
     <string name="appeal_button_plain">تقديم تظلم</string>
     <string name="violation_type_app_disappearance">انقطاع عن التطبيق</string>
     <string name="violation_type_misconduct">سوء سلوك</string>
+    <string name="violation_type_order_late">تأخر في الطلب</string>
+    <string name="violation_type_order_late_minor">تأخر بسيط في الطلب</string>
+    <string name="violation_type_order_rejected">رفض طلب</string>
+    <string name="violation_type_bad_rating">تقييم سلبي</string>
+    <string name="violation_type_order_damaged">تلف الطلب</string>
+    <string name="violation_type_absence_unexcused">غياب بدون عذر</string>
+    <string name="violation_type_fraud">احتيال</string>
+    <string name="violation_type_cash_shortage">عجز في عهدة الشيفت</string>
+    <string name="violation_type_collection_shortage">عجز في تحصيل الطلب</string>
+    <string name="violation_impact_warning">إنذار فقط، بدون تغيير في مستواك</string>
 </resources>

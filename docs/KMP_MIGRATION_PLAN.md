@@ -173,6 +173,14 @@ Move the logic into common code and keep only the "location source + keep-alive"
   }
 }
 ```
+**Violation pushes (`data.type = "violation"`) use their own sound.** Everything else keeps the new-order sound. Same payload, with these two changes:
+```json
+"android": { "priority": "HIGH", "notification": { "channel_id": "violation_channel", "sound": "violation_alert" } },
+"apns": { "payload": { "aps": { "sound": "violation_alert.caf" } } }
+```
+- In the background the OS plays what the payload names, so these two fields are required. In the foreground the app plays the violation sound itself from `data.type` on both platforms (`FcmService`, `AppDelegate.willPresent`).
+- Files: `androidApp/src/main/res/raw/violation_alert.wav` (channel `violation_channel`, created in `LogisticsApp`) and `iosApp/iosApp/violation_alert.caf`.
+
 - `time-sensitive` breaks through Focus modes. It needs the **Time Sensitive Notifications** capability, which Apple does not have to approve. Do not plan on Critical Alerts: that entitlement is Apple-approved and normally refused for delivery apps.
 - Also add `type` and `order_id` to `data` so a tap can open the order on both platforms. ✅ The app side is in the shared `PendingDeepLink` (it also maps the internal couriers' violation, appeal, leave, tier and withdrawal pushes to their screens):
   - `type: "new_order"` only opens the app, because the order isn't the driver's yet and Home shows its alert sheet from Firestore.
@@ -234,7 +242,7 @@ These were missing from the plan. Each is marked done, or says who owns it.
 - [ ] **Automated tests** (Compose UI tests of the main flow, instrumented tests) are deferred, by choice. The existing unit tests cover the network, session, number and date formats, tracking pipeline and Koin graphs.
 - [ ] **CI.** There's no `.github` yet. It would build `:androidApp` and run the unit tests on every push, plus a macOS job that builds the iOS app. `:shared:iosSimulatorArm64Test` can't link yet: the test executable needs the Firebase frameworks on its linker path (`docs/IOS_MAC_TASKS.md`, task 1).
 - [ ] **Merge and release plan.** Merge `main` into `kmp` whenever `main` gets new commits. Ship Android from `kmp` first as a normal Play staged rollout (for example 10% → 50% → 100%) and merge into `main` once it's stable. Then ship iOS through TestFlight.
-- [ ] **Version numbers.** Keep iOS (`iosApp/project.yml`, now 1.0.27 / 27; Android is still 1.0.26 / 26) and Android `versionName` / `versionCode` in step, so a crash report's version means the same code on both platforms.
+- [ ] **Version numbers.** Keep iOS (`iosApp/project.yml`, both now 1.0.28 / 28) and Android `versionName` / `versionCode` in step, so a crash report's version means the same code on both platforms.
 - [ ] **README.** Explain how to build each app: JDK 17, `google-services.json` and `GoogleService-Info.plist` (both git-ignored), `xcodegen` and `pod install`.
 - [ ] **App Review material** for iOS: background-location justification (Guideline 2.5.4) and a demo driver account that can go online.
 

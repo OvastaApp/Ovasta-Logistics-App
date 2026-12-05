@@ -18,14 +18,16 @@ data class WithdrawRequest(
     @SerialName("amount") val amount: Double,
 )
 
-/** Why a withdrawal amount can't be sent, checked before the backend would refuse it. */
-enum class WithdrawAmountError { Empty, BelowMinimum, AboveAvailable }
+/**
+ * Why a withdrawal amount can't be sent. There's no upper limit: a courier may withdraw more than
+ * the available balance.
+ */
+enum class WithdrawAmountError { Empty, BelowMinimum }
 
 const val MIN_WITHDRAW_AMOUNT = 0.01
 
-fun validateWithdrawAmount(amount: Double?, available: Double): WithdrawAmountError? = when {
+fun validateWithdrawAmount(amount: Double?): WithdrawAmountError? = when {
     amount == null -> WithdrawAmountError.Empty
     amount < MIN_WITHDRAW_AMOUNT -> WithdrawAmountError.BelowMinimum
-    amount > available -> WithdrawAmountError.AboveAvailable
     else -> null
 }

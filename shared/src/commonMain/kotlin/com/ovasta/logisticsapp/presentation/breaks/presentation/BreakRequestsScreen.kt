@@ -118,6 +118,8 @@ import com.ovasta.logisticsapp.shared.resources.leave_status_cancelled
 import com.ovasta.logisticsapp.shared.resources.leave_status_pending
 import com.ovasta.logisticsapp.shared.resources.leave_status_rejected
 import com.ovasta.logisticsapp.shared.resources.send_request
+import com.ovasta.logisticsapp.shared.resources.time_am
+import com.ovasta.logisticsapp.shared.resources.time_pm
 import kotlinx.coroutines.delay
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -278,8 +280,10 @@ private fun BreakItem(request: BreakRequest, canCancel: Boolean, onCancelClick: 
 
         Spacer(modifier = Modifier.height(6.sdp))
         Row(verticalAlignment = Alignment.CenterVertically) {
-            val start = request.startAt?.toDisplayTime()
-            val end = request.endAt?.toDisplayTime()
+            val am = stringResource(Res.string.time_am)
+            val pm = stringResource(Res.string.time_pm)
+            val start = request.startAt?.toDisplayTime(am, pm)
+            val end = request.endAt?.toDisplayTime(am, pm)
             if (start != null) {
                 Text(
                     text = if (end != null) stringResource(Res.string.leave_date_range, start, end) else start,
@@ -498,7 +502,10 @@ private fun TimeField(time: LocalTime, onClick: () -> Unit) {
             modifier = Modifier.size(20.sdp)
         )
         Spacer(modifier = Modifier.width(10.sdp))
-        Text(text = time.toDisplayTime(), style = smMedium.copy(color = Gray800))
+        Text(
+            text = time.toDisplayTime(stringResource(Res.string.time_am), stringResource(Res.string.time_pm)),
+            style = smMedium.copy(color = Gray800)
+        )
     }
 }
 

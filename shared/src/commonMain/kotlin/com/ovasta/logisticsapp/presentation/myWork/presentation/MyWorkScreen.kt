@@ -82,13 +82,12 @@ import com.ovasta.logisticsapp.shared.resources.arrow_narrow_left
 import com.ovasta.logisticsapp.shared.resources.dismiss
 import com.ovasta.logisticsapp.shared.resources.earnings_available
 import com.ovasta.logisticsapp.shared.resources.earnings_open_wallet
-import com.ovasta.logisticsapp.shared.resources.earnings_today
-import com.ovasta.logisticsapp.shared.resources.earnings_today_hint
 import com.ovasta.logisticsapp.shared.resources.ic_price
 import com.ovasta.logisticsapp.shared.resources.my_work
 import com.ovasta.logisticsapp.shared.resources.ok
 import com.ovasta.logisticsapp.shared.resources.price_currency
 import com.ovasta.logisticsapp.shared.resources.tier_auto_hint
+import com.ovasta.logisticsapp.shared.resources.tier_best_hint
 import com.ovasta.logisticsapp.shared.resources.tier_clean_days
 import com.ovasta.logisticsapp.shared.resources.tier_down_message
 import com.ovasta.logisticsapp.shared.resources.tier_down_title
@@ -96,7 +95,6 @@ import com.ovasta.logisticsapp.shared.resources.tier_level
 import com.ovasta.logisticsapp.shared.resources.tier_locked
 import com.ovasta.logisticsapp.shared.resources.tier_min_rating
 import com.ovasta.logisticsapp.shared.resources.tier_next_title
-import com.ovasta.logisticsapp.shared.resources.tier_of_max
 import com.ovasta.logisticsapp.shared.resources.tier_orders
 import com.ovasta.logisticsapp.shared.resources.tier_rate_hint
 import com.ovasta.logisticsapp.shared.resources.tier_title
@@ -176,7 +174,7 @@ fun MyWorkContent(
                 }
 
                 item(key = "earnings") {
-                    EarningsCard(status = status, onWalletClick = onWalletClick)
+                    EarningsCard(availableBalance = status.availableBalance, onWalletClick = onWalletClick)
                 }
 
                 item(key = "tier") {
@@ -211,6 +209,11 @@ private fun TierCard(tier: CourierTier) {
 
         Spacer(modifier = Modifier.height(12.sdp))
         LevelSteps(level = level)
+        Spacer(modifier = Modifier.height(6.sdp))
+        Text(
+            text = stringResource(Res.string.tier_best_hint, CourierTier.BEST_TIER_LEVEL),
+            style = xsMedium
+        )
 
         tier.lockedUntil?.let { lockedUntil ->
             Spacer(modifier = Modifier.height(12.sdp))
@@ -226,11 +229,12 @@ private fun TierCard(tier: CourierTier) {
 
         Spacer(modifier = Modifier.height(16.sdp))
         val progress = tier.progress
-        if (progress == null) {
+        val nextLevel = tier.nextLevel
+        if (progress == null || nextLevel == null) {
             Text(text = stringResource(Res.string.tier_top), style = smSemiBold.copy(color = StatusDelivered))
         } else {
             Text(
-                text = stringResource(Res.string.tier_next_title, level + 1),
+                text = stringResource(Res.string.tier_next_title, nextLevel),
                 style = smSemiBold
             )
             progress.cleanDays?.let { count ->
@@ -255,21 +259,37 @@ private fun TierCard(tier: CourierTier) {
     }
 }
 
-/** One segment per level, filled up to the courier's. */
+/**
+ * One segment per level, from the worst to the best, filled up to the courier's: level 5 fills
+ * one segment, level 1 (the best) all of them.
+ */
 @Composable
 private fun LevelSteps(level: Int) {
+    val worst = CourierTier.WORST_TIER_LEVEL
+    val filled = (worst - level + 1).coerceIn(0, worst)
     Row(horizontalArrangement = Arrangement.spacedBy(4.sdp)) {
-        for (step in 1..CourierTier.MAX_TIER_LEVEL) {
+        for (step in 1..worst) {
+            // Red at the worst level through green at the best; the levels not reached stay faint
+            val color = LEVEL_STEP_COLORS.getOrElse(step - 1) { LEVEL_STEP_COLORS.last() }
             Box(
                 modifier = Modifier
                     .weight(1f)
                     .height(6.sdp)
                     .clip(RoundedCornerShape(50))
-                    .background(if (step <= level) Primary else Gray200)
+                    .background(if (step <= filled) color else color.copy(alpha = 0.18f))
             )
         }
     }
 }
+
+/** One color per stepper segment, from level 5 (worst) to level 1 (best). */
+private val LEVEL_STEP_COLORS = listOf(
+    StatusCanceled,      // level 5, red
+    Color(0xFFF57C00),   // level 4, orange
+    StatusPending,       // level 3, amber
+    Color(0xFF7CB342),   // level 2, light green
+    StatusDelivered,     // level 1, green
+)
 
 @Composable
 private fun ProgressRow(label: String, count: ProgressCount) {
@@ -293,59 +313,55 @@ private fun ProgressRow(label: String, count: ProgressCount) {
     }
 }
 
+/**
+ * The internal courier's withdrawable balance in one row, with the button to the wallet, where
+ * they withdraw and see their transactions.
+ */
 @Composable
-private fun EarningsCard(status: CourierStatus, onWalletClick: () -> Unit) {
-    Column(
+private fun EarningsCard(availableBalance: Double?, onWalletClick: () -> Unit) {
+    Row(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.sdp))
             .background(Primary)
-            .padding(16.sdp)
+            .padding(horizontal = 14.sdp, vertical = 12.sdp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Icon(
-                painter = painterResource(Res.drawable.ic_price),
-                contentDescription = null,
-                tint = Base_white,
-                modifier = Modifier.size(20.sdp)
-            )
-            Spacer(modifier = Modifier.width(8.sdp))
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(
+                    painter = painterResource(Res.drawable.ic_price),
+                    contentDescription = null,
+                    tint = Base_white,
+                    modifier = Modifier.size(16.sdp)
+                )
+                Spacer(modifier = Modifier.width(6.sdp))
+                Text(
+                    text = stringResource(Res.string.earnings_available),
+                    style = xsMedium.copy(color = Base_white.copy(alpha = 0.85f)),
+                    maxLines = 1
+                )
+            }
+            Spacer(modifier = Modifier.height(2.sdp))
             Text(
-                text = stringResource(Res.string.earnings_available),
-                style = smNormal.copy(color = Base_white.copy(alpha = 0.85f))
-            )
-        }
-        Spacer(modifier = Modifier.height(6.sdp))
-        Text(
-            text = status.availableBalance?.let {
-                stringResource(Res.string.price_currency, formatAmount(it))
-            } ?: "—",
-            style = xlSemiBold.copy(color = Base_white)
-        )
-
-        status.todayEarnings?.let { today ->
-            Spacer(modifier = Modifier.height(10.sdp))
-            Text(
-                text = stringResource(
-                    Res.string.earnings_today,
-                    stringResource(Res.string.price_currency, formatAmount(today))
-                ),
-                style = smMedium.copy(color = Base_white)
-            )
-            Text(
-                text = stringResource(Res.string.earnings_today_hint),
-                style = xsMedium.copy(color = Base_white.copy(alpha = 0.8f))
+                text = availableBalance?.let { stringResource(Res.string.price_currency, formatAmount(it)) } ?: "—",
+                style = lgSemiBold.copy(color = Base_white),
+                maxLines = 1
             )
         }
 
-        Spacer(modifier = Modifier.height(14.sdp))
+        Spacer(modifier = Modifier.width(10.sdp))
         Button(
             onClick = onWalletClick,
-            modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(8.sdp),
-            colors = ButtonDefaults.buttonColors(containerColor = Base_white, contentColor = Primary)
+            colors = ButtonDefaults.buttonColors(containerColor = Base_white, contentColor = Primary),
+            contentPadding = PaddingValues(horizontal = 12.sdp, vertical = 6.sdp)
         ) {
-            Text(text = stringResource(Res.string.earnings_open_wallet), style = smSemiBold.copy(color = Primary))
+            Text(
+                text = stringResource(Res.string.earnings_open_wallet),
+                style = smSemiBold.copy(color = Primary),
+                maxLines = 1
+            )
         }
     }
 }

@@ -6,11 +6,12 @@ import org.koin.dsl.bind
 import org.koin.dsl.module
 
 /**
- * Location tracking and the Home repository built on it. Needs the platform's DeviceLocation
- * and TrackingKeepAlive.
+ * Location tracking, the heartbeat that runs with it, and the Home repository built on it.
+ * Needs the platform's DeviceLocation and TrackingKeepAlive.
  */
 val trackingModule = module {
     single { LocationTrackingMonitor(get()) } bind LocationTrackingGuard::class
-    single { LocationTracker(get(), get()) }
+    single<OnlineHeartbeat> { CourierHeartbeat(get(), get()) }
+    single { LocationTracker(get(), get(), get()) }
     single<IHomeRepository> { HomeRepository(get(), get(), get(), get()) }
 }

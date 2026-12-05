@@ -1,6 +1,7 @@
 package com.ovasta.logisticsapp.presentation.leave.data.model
 
 import com.ovasta.logisticsapp.base.ext.SERVER_TIME_ZONE
+import com.ovasta.logisticsapp.base.ext.toServerDayOrNull
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.serialization.SerialName
@@ -48,7 +49,9 @@ data class LeaveRequest(
         else -> null
     }
 
-    val startDate: LocalDate? get() = dateFrom?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    val startDate: LocalDate? get() = dateFrom?.toServerDayOrNull()
+
+    val endDate: LocalDate? get() = dateTo?.toServerDayOrNull()
 
     // A pending planned leave whose day arrives is approved by the backend with no decider
     val isAutoApproved: Boolean

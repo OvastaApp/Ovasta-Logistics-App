@@ -17,3 +17,9 @@ data class TopUpRequest(
     @SerialName("created_at") val createdAt: String? = null,
 )
 
+/**
+ * An internal courier's withdrawal from `wallet/withdrawals`: the same fields and [TopUpStatus]
+ * ids as a top-up request, reviewed the same way.
+ */
+typealias WithdrawalRequest = TopUpRequest
+

@@ -81,8 +81,17 @@ import com.ovasta.logisticsapp.presentation.myWork.presentation.components.Statu
 import com.ovasta.logisticsapp.shared.resources.Res
 import com.ovasta.logisticsapp.shared.resources.appeal_button
 import com.ovasta.logisticsapp.shared.resources.appeal_button_plain
+import com.ovasta.logisticsapp.shared.resources.violation_type_absence_unexcused
 import com.ovasta.logisticsapp.shared.resources.violation_type_app_disappearance
+import com.ovasta.logisticsapp.shared.resources.violation_type_bad_rating
+import com.ovasta.logisticsapp.shared.resources.violation_type_cash_shortage
+import com.ovasta.logisticsapp.shared.resources.violation_type_collection_shortage
+import com.ovasta.logisticsapp.shared.resources.violation_type_fraud
 import com.ovasta.logisticsapp.shared.resources.violation_type_misconduct
+import com.ovasta.logisticsapp.shared.resources.violation_type_order_damaged
+import com.ovasta.logisticsapp.shared.resources.violation_type_order_late
+import com.ovasta.logisticsapp.shared.resources.violation_type_order_late_minor
+import com.ovasta.logisticsapp.shared.resources.violation_type_order_rejected
 import com.ovasta.logisticsapp.shared.resources.appeal_note_label
 import com.ovasta.logisticsapp.shared.resources.appeal_once_hint
 import com.ovasta.logisticsapp.shared.resources.appeal_rejected
@@ -99,6 +108,7 @@ import com.ovasta.logisticsapp.shared.resources.violation_impact_not_counted
 import com.ovasta.logisticsapp.shared.resources.violation_impact_overturned
 import com.ovasta.logisticsapp.shared.resources.violation_impact_pending
 import com.ovasta.logisticsapp.shared.resources.violation_impact_suspends
+import com.ovasta.logisticsapp.shared.resources.violation_impact_warning
 import com.ovasta.logisticsapp.shared.resources.violation_order
 import com.ovasta.logisticsapp.shared.resources.violation_status_appealed
 import com.ovasta.logisticsapp.shared.resources.violation_status_confirmed
@@ -295,36 +305,68 @@ private fun statusChip(status: ViolationStatus): Pair<StringResource, Color> = w
     ViolationStatus.Expired, ViolationStatus.Unknown -> Res.string.violation_status_expired to Gray500
 }
 
-/** What the violation did, or would do, to the courier's level. */
+/**
+ * What the violation did, or would do, to the courier's level, e.g. "Level lowered by 2 ·
+ * Account suspended" for a confirmed collection shortage. "Lowered" raises the number, since
+ * level 1 is the best; "dropped to 5" is the bottom.
+ */
 @Composable
 private fun impactText(violation: Violation): Pair<String, Color> {
-    val suspends = violation.type?.suspends == true
-    val dropToLevel = violation.type?.dropToLevel
-    val tierDrop = violation.type?.tierDrop ?: 0
+    val type = violation.type
     return when (violation.violationStatus) {
         ViolationStatus.Pending -> stringResource(Res.string.violation_impact_pending) to Gray600
         ViolationStatus.Overturned -> stringResource(Res.string.violation_impact_overturned) to StatusDelivered
         ViolationStatus.Rejected, ViolationStatus.Expired ->
             stringResource(Res.string.violation_impact_not_counted) to Gray600
-        ViolationStatus.Confirmed, ViolationStatus.Appealed, ViolationStatus.Unknown -> when {
-            suspends -> stringResource(Res.string.violation_impact_suspends) to StatusCanceled
-            dropToLevel != null -> stringResource(Res.string.violation_impact_drop_to, dropToLevel) to StatusCanceled
-            tierDrop > 0 -> stringResource(Res.string.violation_impact_drop, tierDrop) to StatusCanceled
-            else -> stringResource(Res.string.violation_impact_none) to Gray600
+        ViolationStatus.Confirmed, ViolationStatus.Appealed, ViolationStatus.Unknown -> {
+            val dropToLevel = type?.dropToLevel
+            val tierDrop = type?.tierDrop ?: 0
+            val effects = listOfNotNull(
+                when {
+                    dropToLevel != null -> stringResource(Res.string.violation_impact_drop_to, dropToLevel)
+                    tierDrop > 0 -> stringResource(Res.string.violation_impact_drop, tierDrop)
+                    else -> null
+                },
+                if (type?.suspends == true) stringResource(Res.string.violation_impact_suspends) else null
+            )
+            when {
+                effects.isNotEmpty() -> effects.joinToString(" · ") to StatusCanceled
+                type?.severity == SEVERITY_WARNING -> stringResource(Res.string.violation_impact_warning) to StatusPending
+                else -> stringResource(Res.string.violation_impact_none) to Gray600
+            }
         }
     }
 }
 
-/** The backend's name when it sends one, else ours for the known codes. */
+private const val SEVERITY_WARNING = "warning"
+
+/**
+ * The backend sends only the type code, so the app names each one. A code added later shows the
+ * backend's name when it sends one, else a plain "Violation".
+ */
 @Composable
 private fun violationTypeLabel(violation: Violation): String {
+    violationTypeLabelRes(violation.typeCode ?: violation.type?.code)?.let { return stringResource(it) }
     violation.type?.name?.takeIf { it.isNotBlank() }?.let { return it }
-    return when (violation.typeCode ?: violation.type?.code) {
-        "SHIFT_LATE" -> stringResource(Res.string.violation_type_shift_late)
-        "APP_DISAPPEARANCE" -> stringResource(Res.string.violation_type_app_disappearance)
-        "MISCONDUCT" -> stringResource(Res.string.violation_type_misconduct)
-        else -> stringResource(Res.string.violation_type_unknown)
-    }
+    return stringResource(Res.string.violation_type_unknown)
+}
+
+internal fun violationTypeLabelRes(code: String?): StringResource? = when (code) {
+    "SHIFT_LATE" -> Res.string.violation_type_shift_late
+    "ORDER_LATE" -> Res.string.violation_type_order_late
+    "ORDER_LATE_MINOR" -> Res.string.violation_type_order_late_minor
+    "ORDER_REJECTED" -> Res.string.violation_type_order_rejected
+    "BAD_RATING" -> Res.string.violation_type_bad_rating
+    "ORDER_DAMAGED" -> Res.string.violation_type_order_damaged
+    "APP_DISAPPEARANCE" -> Res.string.violation_type_app_disappearance
+    "ABSENCE_UNEXCUSED" -> Res.string.violation_type_absence_unexcused
+    "MISCONDUCT" -> Res.string.violation_type_misconduct
+    "FRAUD" -> Res.string.violation_type_fraud
+    // A shortfall over a whole shift's cash float
+    "CASH_SHORTAGE" -> Res.string.violation_type_cash_shortage
+    // Less entered than was collected on one order
+    "COLLECTION_SHORTAGE" -> Res.string.violation_type_collection_shortage
+    else -> null
 }
 
 /** "5h 12m", or "12m" under an hour. */
@@ -464,6 +506,11 @@ fun ViolationsContentPreview() {
                     id = 51, typeCode = "SHIFT_LATE", status = "confirmed",
                     decidedAt = "2026-12-01T08:05:00.000000Z", createdAt = "2026-12-01T08:05:00.000000Z",
                     type = ViolationType(code = "SHIFT_LATE", tierDrop = 1)
+                ),
+                Violation(
+                    id = 50, typeCode = "COLLECTION_SHORTAGE", orderId = 4790, status = "confirmed",
+                    createdAt = "2026-11-28T18:00:00.000000Z",
+                    type = ViolationType(code = "COLLECTION_SHORTAGE", severity = "severe", tierDrop = 2, suspends = true)
                 ),
                 Violation(
                     id = 40, typeCode = "SHIFT_LATE", status = "overturned",

@@ -271,6 +271,7 @@
     <string name="cancel">Cancel</string>
     <string name="order_minutes_with_you">%1$s min</string>
     <string name="item_total_price">Total price</string>
+    <string name="item_total">Total: %1$s</string>
     <string name="view_order_details_title">View order details</string>
     <string name="view_order_details_message">Do you want to view the order details for %1$s?</string>
     <string name="edit">Edit</string>
@@ -290,6 +291,8 @@
     <string name="wallet">Wallet</string>
     <string name="charge_placeholder">No top-up requests yet</string>
     <string name="wallet_placeholder">No wallet transactions yet</string>
+    <string name="wallet_withdrawal_requests">Withdrawal requests</string>
+    <string name="withdrawals_placeholder">No withdrawal requests yet</string>
     <string name="top_up_requests">Top-up requests</string>
     <string name="new_top_up">New top-up</string>
     <string name="top_up_amount">Amount</string>
@@ -317,7 +320,7 @@
     <string name="suspension_message">Withdrawals are disabled. Please contact support.</string>
     <string name="tier_title">My level</string>
     <string name="tier_level">Level %1$d</string>
-    <string name="tier_of_max">out of %1$d levels</string>
+    <string name="tier_best_hint">Level %1$d is the highest</string>
     <string name="tier_rate_hint">of each delivery fee</string>
     <string name="tier_next_title">To reach level %1$d</string>
     <string name="tier_clean_days">Days without violations</string>
@@ -331,8 +334,6 @@
     <string name="tier_down_title">Your level dropped to %1$d</string>
     <string name="tier_down_message">A confirmed violation lowered your level. You can appeal it within 24 hours of its confirmation.</string>
     <string name="earnings_available">Available to withdraw</string>
-    <string name="earnings_today">Earned today: %1$s</string>
-    <string name="earnings_today_hint">Added to your available balance after midnight</string>
     <string name="earnings_open_wallet">Withdraw and transactions</string>
     <string name="violations">Violations</string>
     <string name="view_violations">View violations</string>
@@ -371,7 +372,6 @@
     <string name="withdraw">Withdraw</string>
     <string name="withdraw_available">Available: %1$s</string>
     <string name="withdraw_amount">Amount</string>
-    <string name="withdraw_all">Withdraw all</string>
     <string name="withdraw_continue">Continue</string>
     <string name="withdraw_confirm_title">Withdraw %1$s?</string>
     <string name="withdraw_confirm_remaining">Your available balance will be %1$s</string>
@@ -379,9 +379,7 @@
     <string name="withdraw_success">Withdrawal done</string>
     <string name="withdraw_error_empty">Enter an amount</string>
     <string name="withdraw_error_minimum">The minimum is %1$s</string>
-    <string name="withdraw_error_above">You can withdraw up to %1$s</string>
     <string name="withdraw_disabled_suspended">Withdrawals are disabled while your account is suspended</string>
-    <string name="withdraw_nothing_available">Nothing to withdraw yet. Earnings become available the night after delivery.</string>
     <string name="transaction_earning">Delivery earnings</string>
     <string name="transaction_earning_order">Delivery earnings · order #%1$d</string>
     <string name="transaction_earning_reversal">Earnings reversed (order returned or cancelled)</string>
@@ -430,7 +428,19 @@
     <string name="break_reason">Reason (optional)</string>
     <string name="break_start_in_past">Choose a start time from now on</string>
     <string name="break_cover_hint">Once an admin approves the break, being away from the app during it will not count as a violation.</string>
+    <string name="time_am">AM</string>
+    <string name="time_pm">PM</string>
     <string name="appeal_button_plain">Appeal</string>
     <string name="violation_type_app_disappearance">Disappeared from the app</string>
     <string name="violation_type_misconduct">Misconduct</string>
+    <string name="violation_type_order_late">Late delivery</string>
+    <string name="violation_type_order_late_minor">Slightly late delivery</string>
+    <string name="violation_type_order_rejected">Order rejected</string>
+    <string name="violation_type_bad_rating">Bad rating</string>
+    <string name="violation_type_order_damaged">Damaged order</string>
+    <string name="violation_type_absence_unexcused">Unexcused absence</string>
+    <string name="violation_type_fraud">Fraud</string>
+    <string name="violation_type_cash_shortage">Cash shortage on the shift</string>
+    <string name="violation_type_collection_shortage">Collection shortage on the order</string>
+    <string name="violation_impact_warning">Warning only, no change to your level</string>
 </resources>

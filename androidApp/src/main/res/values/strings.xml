@@ -9,4 +9,6 @@
     <string name="channel_location">Location tracking</string>
     <string name="channel_delivery_tasks">Delivery tasks</string>
     <string name="channel_delivery_tasks_description">New delivery task notifications</string>
+    <string name="channel_violations">Violations</string>
+    <string name="channel_violations_description">Notifications about violations on your account</string>
 </resources>

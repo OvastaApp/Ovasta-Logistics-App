@@ -1,7 +1,10 @@
 package com.ovasta.logisticsapp.presentation.profile.presentation.wallet
 
 import com.ovasta.logisticsapp.presentation.profile.data.model.WalletTransaction
-import com.ovasta.logisticsapp.presentation.profile.data.model.WithdrawAmountError
+import com.ovasta.logisticsapp.presentation.profile.data.model.WithdrawalRequest
+
+/** The internal courier's two wallet lists. */
+enum class WalletTab { Transactions, Requests }
 
 data class WalletViewState(
     // Internal couriers see what they can withdraw; outsource agents their debit balance
@@ -12,12 +15,8 @@ data class WalletViewState(
     val walletWarning: String? = null,
     // `wallet_available_balance` from `wallet` (internal)
     val availableBalance: Double = 0.0,
-    // Earned today, available after midnight (internal); null when unknown
-    val todayEarnings: Double? = null,
     // A suspended internal courier can't withdraw
     val isSuspended: Boolean = false,
-    // The withdraw sheet, while open
-    val withdraw: WithdrawFormState? = null,
     // Every page loaded so far; null until the first load succeeds
     val transactions: List<WalletTransaction>? = null,
     // Number of transactions across all pages, as reported by the backend
@@ -28,17 +27,17 @@ data class WalletViewState(
     val isLoading: Boolean = false,
     // Appending the next page after scrolling to the end
     val isLoadingMore: Boolean = false,
-)
-
-data class WithdrawFormState(
-    val amountText: String = "",
-    // Set when the amount was checked and the courier must confirm it
-    val isConfirming: Boolean = false,
-    val isSubmitting: Boolean = false,
-    // The amount can't be sent as is
-    val amountError: WithdrawAmountError? = null,
-    // The backend refused the withdrawal, e.g. the balance changed meanwhile
-    val serverError: String? = null,
+    // Internal couriers switch between their transactions and their withdrawal requests
+    val selectedTab: WalletTab = WalletTab.Transactions,
+    // Every page of withdrawal requests loaded so far; null until the Requests tab first loads
+    val withdrawals: List<WithdrawalRequest>? = null,
+    val withdrawalsTotalCount: Int = 0,
+    val withdrawalsPage: Int = 0,
+    val withdrawalsHasNextPage: Boolean = false,
+    val isLoadingWithdrawals: Boolean = false,
+    val isLoadingMoreWithdrawals: Boolean = false,
 ) {
-    val amount: Double? get() = amountText.toDoubleOrNull()
+    /** The pull-to-refresh indicator: the wallet reloading, or the open Requests tab. */
+    val isRefreshing: Boolean
+        get() = isLoading || (selectedTab == WalletTab.Requests && isLoadingWithdrawals)
 }

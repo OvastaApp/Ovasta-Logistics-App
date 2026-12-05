@@ -42,7 +42,6 @@ import com.ovasta.logisticsapp.shared.resources.ic_info
 import com.ovasta.logisticsapp.shared.resources.suspension_message
 import com.ovasta.logisticsapp.shared.resources.suspension_title
 import com.ovasta.logisticsapp.shared.resources.tier_level
-import com.ovasta.logisticsapp.shared.resources.tier_of_max
 import com.ovasta.logisticsapp.shared.resources.tier_rate_hint
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
@@ -90,7 +89,7 @@ fun SuspensionBanner(modifier: Modifier = Modifier) {
 /** The tier's rate as "78" or "78.5", without trailing zeros. */
 fun CourierTier.rateText(): String = (rate ?: 0.0).formatDecimal(maxDecimals = 1)
 
-/** The level in a circle with "Level 3 / out of 5 levels", and the pay rate ("78% of each delivery fee"). */
+/** The level in a circle with "Level 3", and the pay rate ("78% of each delivery fee"). */
 @Composable
 fun TierSummaryRow(tier: CourierTier, modifier: Modifier = Modifier) {
     val level = tier.level ?: return
@@ -107,7 +106,6 @@ fun TierSummaryRow(tier: CourierTier, modifier: Modifier = Modifier) {
         Spacer(modifier = Modifier.width(12.sdp))
         Column(modifier = Modifier.weight(1f)) {
             Text(text = stringResource(Res.string.tier_level, level), style = lgSemiBold)
-            Text(text = stringResource(Res.string.tier_of_max, CourierTier.MAX_TIER_LEVEL), style = xsMedium)
         }
         if (tier.rate != null) {
             Column(horizontalAlignment = Alignment.End) {

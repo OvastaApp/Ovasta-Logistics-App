@@ -14,7 +14,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -25,6 +24,8 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
@@ -45,27 +46,43 @@ import com.ovasta.logisticsapp.base.smNormal
 import com.ovasta.logisticsapp.base.xsMedium
 import com.ovasta.logisticsapp.presentation.profile.data.model.MIN_WITHDRAW_AMOUNT
 import com.ovasta.logisticsapp.presentation.profile.data.model.WithdrawAmountError
+import com.ovasta.logisticsapp.presentation.profile.presentation.wallet.WithdrawFlow
 import com.ovasta.logisticsapp.presentation.profile.presentation.wallet.WithdrawFormState
 import com.ovasta.logisticsapp.shared.resources.Res
 import com.ovasta.logisticsapp.shared.resources.cancel
 import com.ovasta.logisticsapp.shared.resources.edit
 import com.ovasta.logisticsapp.shared.resources.price_currency
 import com.ovasta.logisticsapp.shared.resources.withdraw
-import com.ovasta.logisticsapp.shared.resources.withdraw_all
 import com.ovasta.logisticsapp.shared.resources.withdraw_amount
 import com.ovasta.logisticsapp.shared.resources.withdraw_available
 import com.ovasta.logisticsapp.shared.resources.withdraw_confirm
 import com.ovasta.logisticsapp.shared.resources.withdraw_confirm_remaining
 import com.ovasta.logisticsapp.shared.resources.withdraw_confirm_title
 import com.ovasta.logisticsapp.shared.resources.withdraw_continue
-import com.ovasta.logisticsapp.shared.resources.withdraw_error_above
 import com.ovasta.logisticsapp.shared.resources.withdraw_error_empty
 import com.ovasta.logisticsapp.shared.resources.withdraw_error_minimum
 import org.jetbrains.compose.resources.stringResource
 
+/** Shows the withdraw sheet while [flow] has it open. */
+@Composable
+fun WithdrawSheetHost(flow: WithdrawFlow, availableBalance: Double) {
+    val form by flow.form.collectAsState()
+    form?.let {
+        WithdrawBottomSheet(
+            form = it,
+            availableBalance = availableBalance,
+            onAmountChange = flow::onAmountChange,
+            onContinue = flow::review,
+            onEdit = flow::edit,
+            onConfirm = flow::confirm,
+            onDismiss = flow::close
+        )
+    }
+}
+
 /**
- * Withdrawing from the available balance in two steps: the amount (checked against what's
- * available), then a confirmation showing what will be left. The button stays locked while the
+ * Withdrawing in two steps: the amount (it may be more than what's available), then a
+ * confirmation showing what will be left, which is negative after withdrawing more than that. The button stays locked while the
  * request is out, so one tap can't withdraw twice.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,7 +91,6 @@ fun WithdrawBottomSheet(
     form: WithdrawFormState,
     availableBalance: Double,
     onAmountChange: (String) -> Unit,
-    onWithdrawAll: () -> Unit,
     onContinue: () -> Unit,
     onEdit: () -> Unit,
     onConfirm: () -> Unit,
@@ -110,7 +126,6 @@ fun WithdrawBottomSheet(
                     form = form,
                     availableBalance = availableBalance,
                     onAmountChange = onAmountChange,
-                    onWithdrawAll = onWithdrawAll,
                     onContinue = onContinue,
                     onCancel = onDismiss
                 )
@@ -124,7 +139,6 @@ private fun AmountStep(
     form: WithdrawFormState,
     availableBalance: Double,
     onAmountChange: (String) -> Unit,
-    onWithdrawAll: () -> Unit,
     onContinue: () -> Unit,
     onCancel: () -> Unit,
 ) {
@@ -147,7 +161,7 @@ private fun AmountStep(
 
     Spacer(modifier = Modifier.height(16.sdp))
 
-    val errorText = form.amountError?.let { error -> amountErrorText(error, availableBalance) }
+    val errorText = form.amountError?.let { error -> amountErrorText(error) }
         ?: form.serverError
     OutlinedTextField(
         value = form.amountText,
@@ -163,12 +177,6 @@ private fun AmountStep(
         singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
         modifier = Modifier.fillMaxWidth()
-    )
-
-    Spacer(modifier = Modifier.height(4.sdp))
-    AssistChip(
-        onClick = onWithdrawAll,
-        label = { Text(stringResource(Res.string.withdraw_all), style = xsMedium.copy(color = Primary)) }
     )
 
     Spacer(modifier = Modifier.height(16.sdp))
@@ -218,7 +226,7 @@ private fun ConfirmStep(
         modifier = Modifier.fillMaxWidth(),
         text = stringResource(
             Res.string.withdraw_confirm_remaining,
-            stringResource(Res.string.price_currency, formatAmount(remaining.coerceAtLeast(0.0)))
+            stringResource(Res.string.price_currency, formatAmount(remaining))
         ),
         style = smNormal.copy(color = Gray500),
         textAlign = TextAlign.Center,
@@ -259,15 +267,11 @@ private fun ConfirmStep(
 }
 
 @Composable
-private fun amountErrorText(error: WithdrawAmountError, availableBalance: Double): String = when (error) {
+private fun amountErrorText(error: WithdrawAmountError): String = when (error) {
     WithdrawAmountError.Empty -> stringResource(Res.string.withdraw_error_empty)
     WithdrawAmountError.BelowMinimum -> stringResource(
         Res.string.withdraw_error_minimum,
         stringResource(Res.string.price_currency, formatAmount(MIN_WITHDRAW_AMOUNT))
-    )
-    WithdrawAmountError.AboveAvailable -> stringResource(
-        Res.string.withdraw_error_above,
-        stringResource(Res.string.price_currency, formatAmount(availableBalance))
     )
 }
 
@@ -283,10 +287,9 @@ private fun primaryButtonColors() = ButtonDefaults.buttonColors(
 @Composable
 private fun WithdrawBottomSheetPreview() {
     WithdrawBottomSheet(
-        form = WithdrawFormState(amountText = "200", amountError = WithdrawAmountError.AboveAvailable),
+        form = WithdrawFormState(amountText = "200"),
         availableBalance = 142.5,
         onAmountChange = {},
-        onWithdrawAll = {},
         onContinue = {},
         onEdit = {},
         onConfirm = {},

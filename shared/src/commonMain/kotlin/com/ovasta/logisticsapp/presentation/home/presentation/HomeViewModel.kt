@@ -347,6 +347,18 @@ class HomeViewModel(
     fun onAppForeground() {
         _isAppInForeground = true
         _lastResumeTime = currentTimeMillis()
+        refreshTier()
+    }
+
+    /**
+     * An admin can lift a suspension (or the tier can change) at any time, so an internal
+     * courier's tier is read again on every return to the app; the suspension banner follows it.
+     * Does nothing for an outsource courier. A failure keeps the last tier.
+     */
+    private fun refreshTier() {
+        viewModelScope.launch {
+            kotlin.runCatching { courierStatusRepository.refreshTier() }
+        }
     }
 
     fun onAppBackground() {

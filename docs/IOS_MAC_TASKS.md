@@ -133,6 +133,9 @@ modules with these iOS bindings, one for every type in `KoinModulesTest.platform
 - [ ] Backend: new-order pushes send `apns.payload.aps.sound = "new_order_alert.caf"` and
       `interruption-level: "time-sensitive"`, plus `data.type` and `data.order_id`. The full
       payload is in the plan doc.
+- [ ] Backend: violation pushes (`data.type = "violation"`) send `aps.sound = "violation_alert.caf"`
+      and `android.notification.channel_id = "violation_channel"`. In the foreground
+      `willPresent` already plays `violation_alert.caf` for them.
 
 ## 4. Image picker
 `ImagePicker.ios.kt` replaces the placeholder:

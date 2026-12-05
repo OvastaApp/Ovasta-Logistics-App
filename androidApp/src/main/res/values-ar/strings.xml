@@ -9,4 +9,6 @@
     <string name="channel_location">تتبع الموقع</string>
     <string name="channel_delivery_tasks">مهام التوصيل</string>
     <string name="channel_delivery_tasks_description">إشعارات مهام التوصيل الجديدة</string>
+    <string name="channel_violations">المخالفات</string>
+    <string name="channel_violations_description">إشعارات المخالفات على حسابك</string>
 </resources>
